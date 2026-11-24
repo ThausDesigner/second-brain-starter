@@ -8,6 +8,12 @@ A fresh, customizable English-language second brain made of Markdown notes, reus
 
 The visual guide defaults to English and offers a Portuguese toggle. The vault, CLI, templates and workflows are English. This is a clean starter, with no personal notes or customer information.
 
+## Editions
+
+**Second Brain Starter** is the generic MIT-licensed edition for anyone. Its existing bilingual setup guide, visual identity, tools, repository and Vercel project remain independent.
+
+**AYVU Brain** is a separate branded workspace with its own UI, Windows launcher and release cycle. Improvements to the shared tools can be ported deliberately; publishing or updating the Starter does not replace the AYVU application. This repository keeps the original open-source presentation.
+
 ## What is a second brain?
 
 A second brain is a durable place to capture ideas, keep goals visible, connect knowledge, record decisions and continue ongoing work. Here the memory lives in files you own. Work threads include current state, next actions and dated handoffs that another AI can read.
