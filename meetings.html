@@ -1,0 +1,996 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Bot-free, BYOK meeting recorder and AI notetaker for Second Brain. Capture system audio and microphone, transcribe with Gemini, Groq or OpenAI, and save clean Markdown notes.">
+<meta name="theme-color" content="#153e35">
+<title>Second Brain Meetings - Bot-free notes in Markdown.</title>
+<style>
+:root{
+  --ink:#192c29;
+  --muted:#53645f;
+  --paper:#f7f9f6;
+  --white:#ffffff;
+  --line:#dce4dc;
+  --green:#153e35;
+  --green-soft:#204b40;
+  --lime:#ddedaa;
+  --danger:#a63232;
+  --danger-bg:#fbeaea;
+  --mono:ui-monospace,SFMono-Regular,Consolas,monospace;
+  --serif:Georgia,'Times New Roman',serif;
+  --sans:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.65 var(--sans)}
+a{color:inherit;text-underline-offset:4px}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer;touch-action:manipulation}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #589b79;outline-offset:3px}
+
+.topbar{position:sticky;top:0;z-index:20;background:rgba(247,249,246,.97);border-bottom:1px solid var(--line)}
+.top-inner{max-width:1360px;margin:auto;padding:15px 4%;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:11px;text-decoration:none;font-size:17px;font-weight:650;letter-spacing:-.4px}
+.brand-icon{width:28px;height:28px;border:1px solid var(--green);border-radius:50%;position:relative;flex:none}
+.brand-icon:before,.brand-icon:after{content:'';position:absolute;border:1px solid var(--green);border-radius:50%;inset:4px 8px}
+.brand-icon:after{inset:8px 4px}
+.brand-tag{font:11px var(--mono);color:var(--muted);letter-spacing:.8px}
+.top-right{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.nav-link{font-size:14px;color:var(--muted);text-decoration:none}
+.nav-link:hover{color:var(--green)}
+.language{padding:3px;display:flex;border:1px solid var(--line);border-radius:40px;gap:2px}
+.language button{border:0;border-radius:30px;color:var(--muted);background:transparent;padding:5px 12px;font-size:13px}
+.language button[aria-pressed=true]{background:var(--green);color:#fff}
+
+.wrap{max-width:1360px;margin:auto;padding:34px 4% 72px}
+.header-row{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap;margin-bottom:28px;padding-bottom:22px;border-bottom:1px solid var(--line)}
+.eyebrow{font:11px/1.4 var(--mono);letter-spacing:1.6px;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+h1{font:clamp(32px,3.6vw,48px)/1.08 var(--serif);letter-spacing:-1.6px;font-weight:400;margin:0}
+h1 em{color:#47724f;font-weight:400}
+.status-pill{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;font:12px var(--mono);border:1px solid var(--line);background:var(--white);color:var(--muted)}
+.status-pill.connected{background:#eaf2e7;border-color:#98ba97;color:var(--green)}
+.dot{width:8px;height:8px;border-radius:50%;background:#99a8a2;flex:none}
+.status-pill.connected .dot{background:#2d7a4f}
+
+.grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:28px;align-items:start}
+.card{background:var(--white);border:1px solid var(--line);border-radius:8px;padding:24px}
+.card + .card{margin-top:20px}
+.card-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+.card h2{font:22px/1.25 var(--serif);font-weight:400;letter-spacing:-.5px;margin:0}
+.muted{color:var(--muted);font-size:13px}
+
+.mode-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}
+.mode-tabs button{border:1px solid var(--line);background:var(--paper);color:var(--muted);border-radius:6px;padding:10px 12px;font-size:13px;font-weight:500;text-align:center}
+.mode-tabs button[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff}
+
+.recorder-stage{background:var(--green);color:#f4f8f3;border-radius:8px;padding:20px;margin-bottom:16px}
+.stage-top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+.rec-badge{display:inline-flex;align-items:center;gap:8px;font:12px var(--mono);letter-spacing:.8px;text-transform:uppercase;color:#cfe0d0}
+.rec-dot{width:9px;height:9px;border-radius:50%;background:#79998a}
+.rec-badge.live .rec-dot{background:#ff5c5c;box-shadow:0 0 0 4px rgba(255,92,92,.25)}
+.rec-badge.paused .rec-dot{background:#e7c15a}
+.timer{font:26px/1 var(--mono);letter-spacing:1px;color:var(--lime)}
+canvas#meter{width:100%;height:46px;display:block;border-radius:4px;background:var(--green-soft);margin-bottom:16px}
+
+.controls{display:flex;gap:10px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 16px;border:1px solid var(--green);border-radius:6px;background:var(--green);color:#fff;font-size:14px;font-weight:600;text-decoration:none}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.lime{background:var(--lime);border-color:var(--lime);color:var(--green)}
+.btn.ghost{background:transparent;color:#e7f1e7;border-color:#5a7e6e}
+.btn.secondary{background:transparent;color:var(--green);border-color:#bfd0c1}
+.btn.danger{background:var(--danger);border-color:var(--danger);color:#fff}
+.btn.small{padding:6px 12px;font-size:13px}
+
+.upload-box{border:1.5px dashed #b9c9bc;border-radius:8px;padding:20px;text-align:center;background:var(--paper);margin-bottom:16px}
+.upload-box input{display:block;margin:10px auto 0;max-width:100%;font-size:13px}
+.audio-preview{display:none;margin-top:12px;padding:12px;background:var(--paper);border:1px solid var(--line);border-radius:6px}
+.audio-preview.show{display:block}
+.audio-preview audio{width:100%;margin-bottom:8px}
+.audio-meta{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font:12px var(--mono);color:var(--muted)}
+
+label.field{display:block;margin-bottom:14px}
+label.field span.lbl{display:block;font-size:12px;font-weight:600;letter-spacing:.3px;color:var(--muted);margin-bottom:5px;text-transform:uppercase;font-family:var(--mono)}
+input[type=text],input[type=password],input[type=date],select,textarea{
+  width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink)
+}
+textarea{resize:vertical;min-height:110px;line-height:1.55}
+textarea.markdown-out{min-height:420px;font:13px/1.65 var(--mono);background:#fbfcfa}
+
+.row-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.row-3{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:12px}
+.key-row{display:flex;gap:8px;align-items:center}
+.check-line{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);margin:-6px 0 14px}
+.check-line input{width:auto}
+
+.callout{padding:12px 15px;border-left:3px solid #729560;background:#edf2e5;font-size:13px;color:var(--ink);margin:14px 0}
+.callout.error{border-left-color:var(--danger);background:var(--danger-bg);color:#6e1d1d}
+.hidden{display:none!important}
+
+.recent-list{list-style:none;padding:0;margin:0}
+.recent-list li{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font:13px var(--mono)}
+.recent-list li:last-child{border-bottom:0}
+.recent-list span.date{color:var(--muted);flex:none}
+
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--green);color:#fff;padding:11px 22px;border-radius:6px;font-size:14px;z-index:40;display:none}
+.toast.show{display:block}
+
+footer{max-width:1360px;margin:0 auto;padding:24px 4% 40px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+
+@media(max-width:960px){
+  .grid{grid-template-columns:1fr}
+  .row-3{grid-template-columns:1fr}
+}
+@media(max-width:640px){
+  .mode-tabs,.row-2{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="top-inner">
+    <a class="brand" href="index.html">
+      <span class="brand-icon" aria-hidden="true"></span>
+      <span>Second Brain</span>
+      <span class="brand-tag">MEETINGS</span>
+    </a>
+    <div class="top-right">
+      <a class="nav-link" href="index.html" data-t="backGuide">Setup Guide</a>
+      <a class="nav-link" href="https://github.com/ThausDesigner/second-brain-starter" target="_blank" rel="noopener">GitHub</a>
+      <div class="language" role="group" aria-label="Interface language">
+        <button type="button" data-lang="en" aria-pressed="true">English</button>
+        <button type="button" data-lang="pt" aria-pressed="false">Português</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="header-row">
+    <div>
+      <p class="eyebrow" data-t="eyebrow">BOT-FREE · BYOK · LOCAL MARKDOWN</p>
+      <h1 data-html="headline">Capture calls.<br>Keep <em>clean notes.</em></h1>
+    </div>
+    <div class="status-pill" id="vault-status">
+      <span class="dot" aria-hidden="true"></span>
+      <span id="vault-status-text">Browser mode · download .md</span>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div>
+      <section class="card">
+        <div class="card-head">
+          <h2 data-t="captureTitle">1. Audio capture</h2>
+          <span class="muted" data-t="captureSub">No bot joins your call</span>
+        </div>
+
+        <div class="mode-tabs" role="group" aria-label="Capture source">
+          <button type="button" data-mode="both" aria-pressed="true" data-t="modeBoth">System / Tab + Mic</button>
+          <button type="button" data-mode="mic" aria-pressed="false" data-t="modeMic">Microphone only</button>
+          <button type="button" data-mode="upload" aria-pressed="false" data-t="modeUpload">Upload audio</button>
+        </div>
+
+        <div id="recorder-panel">
+          <div class="recorder-stage">
+            <div class="stage-top">
+              <div class="rec-badge" id="rec-badge">
+                <span class="rec-dot" aria-hidden="true"></span>
+                <span id="rec-state" data-t="stateReady">Ready</span>
+              </div>
+              <div class="timer" id="timer">00:00</div>
+            </div>
+            <canvas id="meter" width="560" height="46" aria-label="Audio level meter"></canvas>
+            <div class="controls">
+              <button type="button" class="btn lime" id="btn-start" data-t="btnStart">Start recording</button>
+              <button type="button" class="btn ghost hidden" id="btn-pause" data-t="btnPause">Pause</button>
+              <button type="button" class="btn danger hidden" id="btn-stop" data-t="btnStop">Stop</button>
+            </div>
+          </div>
+          <p class="muted" id="capture-hint" data-t="hintBoth">When prompted by the browser, choose the meeting tab or Entire Screen and enable "Share system audio".</p>
+        </div>
+
+        <div id="upload-panel" class="upload-box hidden">
+          <strong data-t="uploadLabel">Choose a recorded audio file</strong>
+          <p class="muted" data-t="uploadHint">Supports .webm, .mp3, .wav, .m4a, .ogg (recommended under 20 MB per file).</p>
+          <input type="file" id="file-input" accept="audio/*,.webm,.mp3,.wav,.m4a,.ogg">
+        </div>
+
+        <div class="audio-preview" id="audio-preview">
+          <audio id="audio-player" controls></audio>
+          <div class="audio-meta">
+            <span id="audio-info"></span>
+            <a id="btn-download-audio" class="btn secondary small" download="meeting-recording.webm" data-t="downloadAudio">Download audio</a>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2 data-t="notesTitle">2. Quick notes during the call</h2>
+          <span class="muted" data-t="notesSub">Merged with the transcript</span>
+        </div>
+        <div class="row-2">
+          <label class="field">
+            <span class="lbl" data-t="lblTitle">Meeting title</span>
+            <input type="text" id="meeting-title" placeholder="Client discovery call">
+          </label>
+          <label class="field">
+            <span class="lbl" data-t="lblDate">Date</span>
+            <input type="date" id="meeting-date">
+          </label>
+        </div>
+        <label class="field">
+          <span class="lbl" data-t="lblManual">Your rough notes (optional)</span>
+          <textarea id="manual-notes" placeholder="- Key goal&#10;- Pricing question&#10;- Next step"></textarea>
+        </label>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2 data-t="aiTitle">3. AI transcription & summary (BYOK)</h2>
+          <span class="muted" data-t="aiSub">Direct to provider · no trial</span>
+        </div>
+
+        <div class="row-3">
+          <label class="field">
+            <span class="lbl" data-t="lblProvider">Provider</span>
+            <select id="provider">
+              <option value="gemini">Google Gemini</option>
+              <option value="groq">Groq (Whisper + Llama)</option>
+              <option value="openai">OpenAI (Whisper + GPT)</option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="lbl" data-t="lblModel">Summary model</span>
+            <input type="text" id="model-name" value="gemini-2.5-flash">
+          </label>
+          <label class="field">
+            <span class="lbl" data-t="lblOutLang">Note language</span>
+            <select id="note-language">
+              <option value="auto">Auto (match audio)</option>
+              <option value="English">English</option>
+              <option value="Portuguese (BR)">Português (BR)</option>
+            </select>
+          </label>
+        </div>
+
+        <label class="field">
+          <span class="lbl" data-t="lblKey">API key (stays in your browser only)</span>
+          <div class="key-row">
+            <input type="password" id="api-key" autocomplete="off" placeholder="AIza... / gsk_... / sk-...">
+            <button type="button" class="btn secondary small" id="btn-clear-key" data-t="btnClearKey">Clear</button>
+          </div>
+        </label>
+
+        <label class="check-line">
+          <input type="checkbox" id="remember-key">
+          <span data-t="rememberKey">Remember API key in this browser (never saved to vault files)</span>
+        </label>
+
+        <div class="controls">
+          <button type="button" class="btn" id="btn-process" disabled data-t="btnProcess">Transcribe & generate note</button>
+          <button type="button" class="btn secondary" id="btn-template" data-t="btnTemplate">Build note without AI</button>
+        </div>
+
+        <div id="process-status" class="callout hidden"></div>
+      </section>
+    </div>
+
+    <div>
+      <section class="card">
+        <div class="card-head">
+          <h2 data-t="outputTitle">Markdown note</h2>
+          <span class="muted" data-t="outputSub">Ready for Obsidian & AI handoffs</span>
+        </div>
+
+        <label class="field">
+          <span class="lbl" data-t="lblPreview">Editable output</span>
+          <textarea id="markdown-output" class="markdown-out" spellcheck="false" placeholder="Your structured meeting note will appear here..."></textarea>
+        </label>
+
+        <div class="controls">
+          <button type="button" class="btn hidden" id="btn-save-vault" disabled data-t="btnSaveVault">Save to vault</button>
+          <button type="button" class="btn secondary" id="btn-download-md" disabled data-t="btnDownloadMd">Download .md</button>
+          <button type="button" class="btn secondary" id="btn-copy-md" disabled data-t="btnCopyMd">Copy Markdown</button>
+        </div>
+
+        <div id="save-feedback" class="callout hidden"></div>
+      </section>
+
+      <section class="card hidden" id="recent-card">
+        <div class="card-head">
+          <h2 data-t="recentTitle">Recent vault notes</h2>
+          <span class="muted" id="recent-dir"></span>
+        </div>
+        <ul class="recent-list" id="recent-list"></ul>
+      </section>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <span>Second Brain Starter · v1.1.0 · MIT</span>
+  <span data-t="footerNote">Audio stays local until you click Transcribe. API keys are never written to your vault.</span>
+</footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const translations = {
+  en: {
+    backGuide: 'Setup Guide',
+    eyebrow: 'BOT-FREE · BYOK · LOCAL MARKDOWN',
+    headline: 'Capture calls.<br>Keep <em>clean notes.</em>',
+    captureTitle: '1. Audio capture',
+    captureSub: 'No bot joins your call',
+    modeBoth: 'System / Tab + Mic',
+    modeMic: 'Microphone only',
+    modeUpload: 'Upload audio',
+    stateReady: 'Ready',
+    stateRecording: 'Recording',
+    statePaused: 'Paused',
+    stateStopped: 'Recorded',
+    btnStart: 'Start recording',
+    btnPause: 'Pause',
+    btnResume: 'Resume',
+    btnStop: 'Stop',
+    hintBoth: 'When prompted by the browser, choose the meeting tab or Entire Screen and enable "Share system audio".',
+    hintMic: 'Captures your microphone directly. Ideal for in-person meetings or voice braindumps.',
+    uploadLabel: 'Choose a recorded audio file',
+    uploadHint: 'Supports .webm, .mp3, .wav, .m4a, .ogg (recommended under 20 MB per file).',
+    downloadAudio: 'Download audio',
+    notesTitle: '2. Quick notes during the call',
+    notesSub: 'Merged with the transcript',
+    lblTitle: 'Meeting title',
+    lblDate: 'Date',
+    lblManual: 'Your rough notes (optional)',
+    aiTitle: '3. AI transcription & summary (BYOK)',
+    aiSub: 'Direct to provider · no trial',
+    lblProvider: 'Provider',
+    lblModel: 'Summary model',
+    lblOutLang: 'Note language',
+    lblKey: 'API key (stays in your browser only)',
+    btnClearKey: 'Clear',
+    rememberKey: 'Remember API key in this browser (never saved to vault files)',
+    btnProcess: 'Transcribe & generate note',
+    btnTemplate: 'Build note without AI',
+    outputTitle: 'Markdown note',
+    outputSub: 'Ready for Obsidian & AI handoffs',
+    lblPreview: 'Editable output',
+    btnSaveVault: 'Save to vault',
+    btnDownloadMd: 'Download .md',
+    btnCopyMd: 'Copy Markdown',
+    recentTitle: 'Recent vault notes',
+    footerNote: 'Audio stays local until you click Transcribe. API keys are never written to your vault.',
+    browserMode: 'Browser mode · download .md',
+    localMode: (dir) => `Local vault connected · saves to ${dir}/`,
+    copied: 'Markdown copied to clipboard.',
+    saved: (path) => `Saved to ${path}`,
+    needKey: 'Enter your API key first.',
+    needAudio: 'Record or upload an audio file first.',
+    processingGemini: 'Sending audio to Gemini for transcription and summary...',
+    processingStt: 'Step 1/2: Transcribing audio...',
+    processingLlm: 'Step 2/2: Generating structured Markdown summary...',
+    doneAi: 'Note generated. Review and save to your vault or download.',
+    noRecent: 'No meeting notes saved yet.'
+  },
+  pt: {
+    backGuide: 'Guia de instalação',
+    eyebrow: 'SEM BOT · BYOK · MARKDOWN LOCAL',
+    headline: 'Grave reuniões.<br>Salve <em>notas limpas.</em>',
+    captureTitle: '1. Captura de áudio',
+    captureSub: 'Nenhum bot entra na sua call',
+    modeBoth: 'Sistema / Aba + Mic',
+    modeMic: 'Só microfone',
+    modeUpload: 'Enviar áudio',
+    stateReady: 'Pronto',
+    stateRecording: 'Gravando',
+    statePaused: 'Pausado',
+    stateStopped: 'Gravado',
+    btnStart: 'Iniciar gravação',
+    btnPause: 'Pausar',
+    btnResume: 'Retomar',
+    btnStop: 'Parar',
+    hintBoth: 'Quando o navegador pedir, selecione a aba da reunião ou Tela inteira e marque "Compartilhar áudio do sistema".',
+    hintMic: 'Grava direto do seu microfone. Bom para reuniões presenciais ou braindumps por voz.',
+    uploadLabel: 'Escolha um arquivo de áudio gravado',
+    uploadHint: 'Aceita .webm, .mp3, .wav, .m4a, .ogg (recomendado até 20 MB por arquivo).',
+    downloadAudio: 'Baixar áudio',
+    notesTitle: '2. Notas rápidas durante a call',
+    notesSub: 'Combinadas com a transcrição',
+    lblTitle: 'Título da reunião',
+    lblDate: 'Data',
+    lblManual: 'Suas anotações soltas (opcional)',
+    aiTitle: '3. Transcrição e resumo com IA (BYOK)',
+    aiSub: 'Direto no provedor · sem trial',
+    lblProvider: 'Provedor',
+    lblModel: 'Modelo de resumo',
+    lblOutLang: 'Idioma da nota',
+    lblKey: 'Chave de API (fica só no navegador)',
+    btnClearKey: 'Limpar',
+    rememberKey: 'Lembrar chave neste navegador (nunca salva no vault)',
+    btnProcess: 'Transcrever e gerar nota',
+    btnTemplate: 'Montar nota sem IA',
+    outputTitle: 'Nota em Markdown',
+    outputSub: 'Pronta para Obsidian e handoffs',
+    lblPreview: 'Saída editável',
+    btnSaveVault: 'Salvar no vault',
+    btnDownloadMd: 'Baixar .md',
+    btnCopyMd: 'Copiar Markdown',
+    recentTitle: 'Notas recentes no vault',
+    footerNote: 'O áudio fica local até você clicar em Transcrever. Chaves de API nunca são gravadas no vault.',
+    browserMode: 'Modo navegador · baixar .md',
+    localMode: (dir) => `Vault local conectado · salva em ${dir}/`,
+    copied: 'Markdown copiado.',
+    saved: (path) => `Salvo em ${path}`,
+    needKey: 'Informe sua chave de API primeiro.',
+    needAudio: 'Grave ou envie um arquivo de áudio primeiro.',
+    processingGemini: 'Enviando áudio ao Gemini para transcrição e resumo...',
+    processingStt: 'Etapa 1/2: Transcrevendo áudio...',
+    processingLlm: 'Etapa 2/2: Gerando resumo estruturado em Markdown...',
+    doneAi: 'Nota pronta. Revise e salve no vault ou baixe o .md.',
+    noRecent: 'Nenhuma nota de reunião salva ainda.'
+  }
+};
+
+const defaultModels = {
+  gemini: 'gemini-2.5-flash',
+  groq: 'llama-3.3-70b-versatile',
+  openai: 'gpt-4o-mini'
+};
+
+let lang = localStorage.getItem('second-brain-guide-language') === 'pt' ? 'pt' : 'en';
+let captureMode = 'both';
+let localVaultInfo = null;
+let audioBlob = null;
+let audioFileName = 'meeting-recording.webm';
+let audioUrl = null;
+let mediaRecorder = null;
+let recordedChunks = [];
+let activeStreams = [];
+let audioCtx = null;
+let analyser = null;
+let meterFrame = null;
+let timerInterval = null;
+let elapsedMs = 0;
+let lastTick = 0;
+
+const $ = (id) => document.getElementById(id);
+const toast = (msg) => {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('show'), 2800);
+};
+
+function setStatusBox(id, msg, isError = false) {
+  const box = $(id);
+  if (!msg) { box.classList.add('hidden'); return; }
+  box.textContent = msg;
+  box.classList.remove('hidden');
+  box.classList.toggle('error', isError);
+}
+
+function applyLanguage() {
+  document.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en';
+  const t = translations[lang];
+  document.querySelectorAll('[data-lang]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
+  document.querySelectorAll('[data-t]').forEach(el => {
+    const key = el.dataset.t;
+    if (typeof t[key] === 'string') el.textContent = t[key];
+  });
+  document.querySelectorAll('[data-html]').forEach(el => {
+    const key = el.dataset.html;
+    if (typeof t[key] === 'string') el.innerHTML = t[key];
+  });
+  $('capture-hint').textContent = captureMode === 'mic' ? t.hintMic : t.hintBoth;
+  $('vault-status-text').textContent = localVaultInfo ? t.localMode(localVaultInfo.targetDir) : t.browserMode;
+}
+
+function storageForProvider(provider) {
+  const keyName = `sb-meetings-key-${provider}`;
+  return {
+    load() { return localStorage.getItem(keyName) || sessionStorage.getItem(keyName) || ''; },
+    isRemembered() { return Boolean(localStorage.getItem(keyName)); },
+    save(value, remember) {
+      sessionStorage.removeItem(keyName);
+      localStorage.removeItem(keyName);
+      if (!value) return;
+      (remember ? localStorage : sessionStorage).setItem(keyName, value);
+    },
+    clear() {
+      sessionStorage.removeItem(keyName);
+      localStorage.removeItem(keyName);
+    }
+  };
+}
+
+function syncProviderUi() {
+  const provider = $('provider').value;
+  $('model-name').value = defaultModels[provider];
+  const store = storageForProvider(provider);
+  $('api-key').value = store.load();
+  $('remember-key').checked = store.isRemembered();
+}
+
+function formatTime(ms) {
+  const totalSec = Math.floor(ms / 1000);
+  const m = String(Math.floor(totalSec / 60)).padStart(2, '0');
+  const s = String(totalSec % 60).padStart(2, '0');
+  return `${m}:${s}`;
+}
+
+function drawIdleMeter() {
+  const canvas = $('meter');
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#204b40';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#4f7364';
+  ctx.fillRect(16, canvas.height / 2 - 1, canvas.width - 32, 2);
+}
+
+function startMeter(stream) {
+  const canvas = $('meter');
+  const ctx = canvas.getContext('2d');
+  const source = audioCtx.createMediaStreamSource(stream);
+  analyser = audioCtx.createAnalyser();
+  analyser.fftSize = 64;
+  source.connect(analyser);
+  const data = new Uint8Array(analyser.frequencyBinCount);
+  const render = () => {
+    meterFrame = requestAnimationFrame(render);
+    analyser.getByteFrequencyData(data);
+    ctx.fillStyle = '#204b40';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const barWidth = (canvas.width - 24) / data.length;
+    for (let i = 0; i < data.length; i += 1) {
+      const h = Math.max(3, (data[i] / 255) * (canvas.height - 10));
+      ctx.fillStyle = '#ddedaa';
+      ctx.fillRect(12 + i * barWidth, (canvas.height - h) / 2, Math.max(2, barWidth - 3), h);
+    }
+  };
+  render();
+}
+
+function cleanupStreams() {
+  cancelAnimationFrame(meterFrame);
+  clearInterval(timerInterval);
+  activeStreams.forEach(s => s.getTracks().forEach(tr => tr.stop()));
+  activeStreams = [];
+  if (audioCtx) { audioCtx.close().catch(() => {}); audioCtx = null; }
+  drawIdleMeter();
+}
+
+function setAudioReady(blob, filename) {
+  audioBlob = blob;
+  audioFileName = filename || 'meeting-recording.webm';
+  if (audioUrl) URL.revokeObjectURL(audioUrl);
+  audioUrl = URL.createObjectURL(blob);
+  $('audio-player').src = audioUrl;
+  $('btn-download-audio').href = audioUrl;
+  $('btn-download-audio').download = audioFileName;
+  const mb = (blob.size / (1024 * 1024)).toFixed(2);
+  $('audio-info').textContent = `${audioFileName} · ${mb} MB`;
+  $('audio-preview').classList.add('show');
+  $('btn-process').disabled = false;
+}
+
+async function startRecording() {
+  setStatusBox('process-status', '');
+  try {
+    recordedChunks = [];
+    activeStreams = [];
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const destination = audioCtx.createMediaStreamDestination();
+
+    if (captureMode === 'both') {
+      const displayStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+      activeStreams.push(displayStream);
+      displayStream.getVideoTracks().forEach(t => t.stop());
+      const sysAudio = displayStream.getAudioTracks();
+      if (sysAudio.length) {
+        const sysStream = new MediaStream(sysAudio);
+        audioCtx.createMediaStreamSource(sysStream).connect(destination);
+      }
+      try {
+        const micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+        activeStreams.push(micStream);
+        audioCtx.createMediaStreamSource(micStream).connect(destination);
+      } catch {
+        // Proceed with system audio if microphone permission is denied.
+      }
+      if (!destination.stream.getAudioTracks().length) {
+        throw new Error('No audio track captured. Make sure "Share system audio" is checked.');
+      }
+    } else {
+      const micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      activeStreams.push(micStream);
+      audioCtx.createMediaStreamSource(micStream).connect(destination);
+    }
+
+    const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : 'audio/webm';
+    mediaRecorder = new MediaRecorder(destination.stream, { mimeType: mime, audioBitsPerSecond: 32000 });
+    mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size) recordedChunks.push(e.data); };
+    mediaRecorder.onstop = () => {
+      const blob = new Blob(recordedChunks, { type: mime });
+      const date = $('meeting-date').value || new Date().toISOString().slice(0, 10);
+      setAudioReady(blob, `${date}-meeting.webm`);
+      cleanupStreams();
+      $('rec-badge').classList.remove('live', 'paused');
+      $('rec-state').textContent = translations[lang].stateStopped;
+      $('btn-start').classList.remove('hidden');
+      $('btn-pause').classList.add('hidden');
+      $('btn-stop').classList.add('hidden');
+    };
+
+    startMeter(destination.stream);
+    mediaRecorder.start(1000);
+    elapsedMs = 0;
+    lastTick = Date.now();
+    $('timer').textContent = '00:00';
+    timerInterval = setInterval(() => {
+      if (mediaRecorder && mediaRecorder.state === 'recording') {
+        elapsedMs += Date.now() - lastTick;
+        lastTick = Date.now();
+        $('timer').textContent = formatTime(elapsedMs);
+      }
+    }, 300);
+
+    $('rec-badge').classList.add('live');
+    $('rec-badge').classList.remove('paused');
+    $('rec-state').textContent = translations[lang].stateRecording;
+    $('btn-start').classList.add('hidden');
+    $('btn-pause').classList.remove('hidden');
+    $('btn-pause').textContent = translations[lang].btnPause;
+    $('btn-stop').classList.remove('hidden');
+  } catch (error) {
+    cleanupStreams();
+    setStatusBox('process-status', error.message || 'Could not start recording.', true);
+  }
+}
+
+function togglePause() {
+  if (!mediaRecorder) return;
+  if (mediaRecorder.state === 'recording') {
+    mediaRecorder.pause();
+    $('rec-badge').classList.remove('live');
+    $('rec-badge').classList.add('paused');
+    $('rec-state').textContent = translations[lang].statePaused;
+    $('btn-pause').textContent = translations[lang].btnResume;
+  } else if (mediaRecorder.state === 'paused') {
+    lastTick = Date.now();
+    mediaRecorder.resume();
+    $('rec-badge').classList.add('live');
+    $('rec-badge').classList.remove('paused');
+    $('rec-state').textContent = translations[lang].stateRecording;
+    $('btn-pause').textContent = translations[lang].btnPause;
+  }
+}
+
+function stopRecording() {
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+}
+
+function blobToBase64(blob) {
+  return new Promise((resolveBase64, rejectBase64) => {
+    const reader = new FileReader();
+    reader.onloadend = () => resolveBase64(String(reader.result).split(',')[1] || '');
+    reader.onerror = rejectBase64;
+    reader.readAsDataURL(blob);
+  });
+}
+
+function buildMarkdownFromFields({ title, date, provider, language, summary, decisions, actionItems, openQuestions, notes, transcript }) {
+  const safeDate = date || new Date().toISOString().slice(0, 10);
+  const safeTitle = (title || 'Untitled meeting').replace(/[\r\n]+/g, ' ').trim();
+  const block = (h, body, fallback) => `## ${h}\n\n${(body || '').trim() || fallback}`;
+  return [
+    '---',
+    'tags: [meeting]',
+    'status: active',
+    `provider: ${provider}`,
+    `language: ${language}`,
+    `created: ${safeDate}`,
+    `updated: ${safeDate}`,
+    '---',
+    '',
+    `# ${safeTitle}`,
+    '',
+    block('Summary', summary, '_No summary generated._'),
+    '',
+    block('Key decisions', decisions, '- None recorded.'),
+    '',
+    block('Action items', actionItems, '- [ ] None recorded.'),
+    '',
+    block('Open questions', openQuestions, '- None recorded.'),
+    '',
+    block('My notes', notes, '_No manual notes added during the call._'),
+    '',
+    block('Transcript', transcript, '_No transcript available._'),
+    ''
+  ].join('\n');
+}
+
+function extractJsonObject(text) {
+  const cleaned = String(text || '').trim().replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```$/i, '').trim();
+  const start = cleaned.indexOf('{');
+  const end = cleaned.lastIndexOf('}');
+  if (start === -1 || end === -1) throw new Error('Model returned an unexpected response format.');
+  return JSON.parse(cleaned.slice(start, end + 1));
+}
+
+function summaryPrompt(manualNotes, outLang) {
+  const langRule = outLang === 'auto' ? 'Write in the same language spoken in the audio.' : `Write all summary sections in ${outLang}. Keep the transcript in the spoken language.`;
+  return [
+    'You are a candid, concise meeting assistant for a personal Second Brain.',
+    langRule,
+    'Return ONLY a valid JSON object with these exact string keys:',
+    '{"title":"short meeting title","summary":"concise 3-5 line paragraph","decisions":"markdown bullet list","actionItems":"markdown checkbox list (- [ ] ...)","openQuestions":"markdown bullet list","transcript":"clean readable transcript with speaker labels when clear"}',
+    'Do not invent facts not present in the audio or manual notes. Combine the user manual notes with the audio.',
+    manualNotes ? `User manual notes during the call:\n${manualNotes}` : ''
+  ].filter(Boolean).join('\n\n');
+}
+
+async function runGemini(apiKey, model, blob, manualNotes, outLang) {
+  setStatusBox('process-status', translations[lang].processingGemini);
+  const base64 = await blobToBase64(blob);
+  const mimeType = (blob.type || 'audio/webm').split(';')[0];
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{
+        parts: [
+          { text: summaryPrompt(manualNotes, outLang) },
+          { inlineData: { mimeType, data: base64 } }
+        ]
+      }],
+      generationConfig: { responseMimeType: 'application/json' }
+    })
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error?.message || `Gemini API error (${res.status})`);
+  const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  return extractJsonObject(raw);
+}
+
+async function runOpenAiCompatible(provider, apiKey, model, blob, manualNotes, outLang) {
+  const base = provider === 'groq' ? 'https://api.groq.com/openai/v1' : 'https://api.openai.com/v1';
+  const sttModel = provider === 'groq' ? 'whisper-large-v3-turbo' : 'gpt-4o-mini-transcribe';
+
+  setStatusBox('process-status', translations[lang].processingStt);
+  const form = new FormData();
+  form.append('file', blob, audioFileName);
+  form.append('model', sttModel);
+  const sttRes = await fetch(`${base}/audio/transcriptions`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${apiKey}` },
+    body: form
+  });
+  const sttData = await sttRes.json();
+  if (!sttRes.ok) throw new Error(sttData.error?.message || `${provider} transcription error (${sttRes.status})`);
+  const transcript = sttData.text || '';
+
+  setStatusBox('process-status', translations[lang].processingLlm);
+  const chatRes = await fetch(`${base}/chat/completions`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model,
+      response_format: { type: 'json_object' },
+      messages: [
+        { role: 'system', content: summaryPrompt(manualNotes, outLang) },
+        { role: 'user', content: `Transcript:\n${transcript}` }
+      ]
+    })
+  });
+  const chatData = await chatRes.json();
+  if (!chatRes.ok) throw new Error(chatData.error?.message || `${provider} summary error (${chatRes.status})`);
+  const parsed = extractJsonObject(chatData.choices?.[0]?.message?.content || '');
+  if (!parsed.transcript) parsed.transcript = transcript;
+  return parsed;
+}
+
+function setMarkdownOutput(md) {
+  $('markdown-output').value = md;
+  const hasContent = Boolean(md.trim());
+  $('btn-download-md').disabled = !hasContent;
+  $('btn-copy-md').disabled = !hasContent;
+  $('btn-save-vault').disabled = !hasContent;
+}
+
+async function processAudio() {
+  const provider = $('provider').value;
+  const model = $('model-name').value.trim() || defaultModels[provider];
+  const apiKey = $('api-key').value.trim();
+  const outLang = $('note-language').value;
+  const manualNotes = $('manual-notes').value.trim();
+
+  if (!audioBlob) { setStatusBox('process-status', translations[lang].needAudio, true); return; }
+  if (!apiKey) { setStatusBox('process-status', translations[lang].needKey, true); return; }
+
+  storageForProvider(provider).save(apiKey, $('remember-key').checked);
+  $('btn-process').disabled = true;
+  setStatusBox('save-feedback', '');
+  try {
+    const result = provider === 'gemini'
+      ? await runGemini(apiKey, model, audioBlob, manualNotes, outLang)
+      : await runOpenAiCompatible(provider, apiKey, model, audioBlob, manualNotes, outLang);
+
+    const finalTitle = $('meeting-title').value.trim() || result.title || 'Untitled meeting';
+    if (!$('meeting-title').value.trim() && result.title) $('meeting-title').value = result.title;
+
+    const md = buildMarkdownFromFields({
+      title: finalTitle,
+      date: $('meeting-date').value,
+      provider: `${provider}/${model}`,
+      language: outLang,
+      summary: result.summary,
+      decisions: result.decisions,
+      actionItems: result.actionItems,
+      openQuestions: result.openQuestions,
+      notes: manualNotes,
+      transcript: result.transcript
+    });
+    setMarkdownOutput(md);
+    setStatusBox('process-status', translations[lang].doneAi);
+  } catch (error) {
+    setStatusBox('process-status', error.message || 'Processing failed.', true);
+  } finally {
+    $('btn-process').disabled = false;
+  }
+}
+
+async function loadLocalVault() {
+  try {
+    const res = await fetch('/api/info', { cache: 'no-store' });
+    if (!res.ok) return;
+    const info = await res.json();
+    if (info.mode !== 'local-vault') return;
+    localVaultInfo = info;
+    $('vault-status').classList.add('connected');
+    $('btn-save-vault').classList.remove('hidden');
+    $('recent-card').classList.remove('hidden');
+    $('recent-dir').textContent = `${info.targetDir}/`;
+    applyLanguage();
+    await refreshRecentNotes();
+  } catch {
+    // Running as static web page (Vercel or offline file).
+  }
+}
+
+async function refreshRecentNotes() {
+  if (!localVaultInfo) return;
+  try {
+    const res = await fetch('/api/meetings', { cache: 'no-store' });
+    const data = await res.json();
+    const list = $('recent-list');
+    list.innerHTML = '';
+    if (!data.items?.length) {
+      const li = document.createElement('li');
+      li.className = 'muted';
+      li.textContent = translations[lang].noRecent;
+      list.appendChild(li);
+      return;
+    }
+    for (const item of data.items) {
+      const li = document.createElement('li');
+      const name = document.createElement('span');
+      name.textContent = item.name;
+      const date = document.createElement('span');
+      date.className = 'date';
+      date.textContent = item.updatedAt.slice(0, 10);
+      li.append(name, date);
+      list.appendChild(li);
+    }
+  } catch {}
+}
+
+function slugForFile(text) {
+  return String(text || 'meeting').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'meeting';
+}
+
+document.querySelectorAll('[data-lang]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    lang = btn.dataset.lang;
+    localStorage.setItem('second-brain-guide-language', lang);
+    applyLanguage();
+    refreshRecentNotes();
+  });
+});
+
+document.querySelectorAll('[data-mode]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    captureMode = btn.dataset.mode;
+    document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+    $('recorder-panel').classList.toggle('hidden', captureMode === 'upload');
+    $('upload-panel').classList.toggle('hidden', captureMode !== 'upload');
+    $('capture-hint').textContent = captureMode === 'mic' ? translations[lang].hintMic : translations[lang].hintBoth;
+  });
+});
+
+$('btn-start').addEventListener('click', startRecording);
+$('btn-pause').addEventListener('click', togglePause);
+$('btn-stop').addEventListener('click', stopRecording);
+$('file-input').addEventListener('change', (e) => {
+  const file = e.target.files?.[0];
+  if (file) setAudioReady(file, file.name);
+});
+
+$('provider').addEventListener('change', syncProviderUi);
+$('btn-clear-key').addEventListener('click', () => {
+  storageForProvider($('provider').value).clear();
+  $('api-key').value = '';
+  $('remember-key').checked = false;
+  toast('API key cleared.');
+});
+
+$('btn-process').addEventListener('click', processAudio);
+$('btn-template').addEventListener('click', () => {
+  const md = buildMarkdownFromFields({
+    title: $('meeting-title').value.trim() || 'Untitled meeting',
+    date: $('meeting-date').value,
+    provider: 'manual',
+    language: $('note-language').value,
+    notes: $('manual-notes').value.trim()
+  });
+  setMarkdownOutput(md);
+});
+
+$('markdown-output').addEventListener('input', () => {
+  const hasContent = Boolean($('markdown-output').value.trim());
+  $('btn-download-md').disabled = !hasContent;
+  $('btn-copy-md').disabled = !hasContent;
+  $('btn-save-vault').disabled = !hasContent;
+});
+
+$('btn-copy-md').addEventListener('click', async () => {
+  await navigator.clipboard.writeText($('markdown-output').value);
+  toast(translations[lang].copied);
+});
+
+$('btn-download-md').addEventListener('click', () => {
+  const date = $('meeting-date').value || new Date().toISOString().slice(0, 10);
+  const slug = slugForFile($('meeting-title').value);
+  const blob = new Blob([$('markdown-output').value], { type: 'text/markdown;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${date}-${slug}.md`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+
+$('btn-save-vault').addEventListener('click', async () => {
+  if (!localVaultInfo) return;
+  setStatusBox('save-feedback', '');
+  try {
+    const res = await fetch('/api/save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: $('meeting-title').value.trim() || 'Untitled meeting',
+        date: $('meeting-date').value,
+        content: $('markdown-output').value
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Could not save note.');
+    setStatusBox('save-feedback', translations[lang].saved(data.relativePath));
+    toast(translations[lang].saved(data.relativePath));
+    await refreshRecentNotes();
+  } catch (error) {
+    setStatusBox('save-feedback', error.message, true);
+  }
+});
+
+$('meeting-date').value = new Date().toISOString().slice(0, 10);
+drawIdleMeter();
+syncProviderUi();
+applyLanguage();
+loadLocalVault();
+</script>
+</body>
+</html>

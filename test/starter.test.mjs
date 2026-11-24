@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { scaffold, profiles } from '../lib/template.mjs';
 import { collectSnapshot, backup, restore, safePath, validateRepo, assertPrivateRepository } from '../lib/runtime.mjs';
+import { slugify, buildMeetingMarkdown, saveMeetingNote, startMeetingsServer } from '../lib/meetings.mjs';
 
 const temp = await fs.mkdtemp(join(tmpdir(), 'second-brain-tests-'));
 process.env.SECOND_BRAIN_BACKUP_ROOT = join(temp, 'local-backups');
@@ -24,12 +25,14 @@ test('all six profiles generate English files and independent identities without
     assert.match(await fs.readFile(join(destination, '_knowledge/about-me.md'), 'utf8'), /Example User/);
     assert.match(await fs.readFile(join(destination, '_knowledge/goals.md'), 'utf8'), /Finish one meaningful project/);
     assert.match(await fs.readFile(join(destination, 'AGENTS.md'), 'utf8'), /fully customizable/);
-    assert.equal((await fs.readdir(join(destination, '_system/workflows'))).length, 6);
-    assert.equal((await fs.readdir(join(destination, '_templates'))).length, 6);
+    assert.equal((await fs.readdir(join(destination, '_system/workflows'))).length, 7);
+    assert.equal((await fs.readdir(join(destination, '_templates'))).length, 7);
     assert.deepEqual((await fs.readdir(join(destination, '_sync/threads'))).sort(), ['README.md', 'completed'].sort());
     const names = (await collectSnapshot(destination)).map(file => file.path);
     assert.ok(names.includes('index.html'));
     assert.ok(names.includes('_system/scripts/runtime.mjs'));
+    assert.ok(names.includes('_system/meetings/meetings.html'));
+    assert.ok(names.includes('_meetings/README.md'));
     assert.ok(!names.some(name => name.startsWith('.obsidian/')));
   }
   assert.equal(ids.size, 6);
@@ -131,4 +134,42 @@ test('personal backups reject public repositories, forks and archived destinatio
   assert.throws(() => assertPrivateRepository({ private: true, fork: true }), /PRIVATE/);
   assert.throws(() => assertPrivateRepository({ private: true, fork: false, archived: true }), /archived/);
   assert.doesNotThrow(() => assertPrivateRepository({ private: true, fork: false, archived: false }));
+});
+
+test('meeting module saves clean Markdown notes, avoids overwrites and rejects secrets or traversal', async () => {
+  const destination = join(temp, 'meetings-vault');
+  await scaffold(destination, { profile: 'professional' });
+  assert.equal(slugify('Reunião Estratégica: Q4!'), 'reuniao-estrategica-q4');
+  const md = buildMeetingMarkdown({ title: 'Discovery Call', date: '2026-11-24', provider: 'gemini/gemini-2.5-flash', summary: 'Aligned scope.' });
+  assert.match(md, /tags: \[meeting\]/);
+  const first = await saveMeetingNote({ vaultRoot: destination, title: 'Discovery Call', date: '2026-11-24', content: md });
+  const second = await saveMeetingNote({ vaultRoot: destination, title: 'Discovery Call', date: '2026-11-24', content: md });
+  assert.equal(first.relativePath, '_meetings/2026-11-24-discovery-call.md');
+  assert.equal(second.relativePath, '_meetings/2026-11-24-discovery-call-2.md');
+  await assert.rejects(saveMeetingNote({ vaultRoot: destination, targetDir: '../escape', title: 'Bad', content: md }), /Invalid|escapes/);
+  const leaked = ['AIza', 'A'.repeat(35)].join('');
+  await assert.rejects(saveMeetingNote({ vaultRoot: destination, title: 'Secret', content: leaked }), /API key|secret/i);
+
+  const running = await startMeetingsServer({
+    vaultRoot: destination,
+    htmlPath: join(destination, '_system/meetings/meetings.html'),
+    port: 0
+  });
+  try {
+    const infoRes = await fetch(`${running.url}/api/info`);
+    assert.equal(infoRes.status, 200);
+    const info = await infoRes.json();
+    assert.equal(info.mode, 'local-vault');
+    assert.equal(info.targetDir, '_meetings');
+    const saveRes = await fetch(`${running.url}/api/save`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Server Save', date: '2026-11-24', content: md })
+    });
+    assert.equal(saveRes.status, 201);
+    const saved = await saveRes.json();
+    assert.equal(saved.relativePath, '_meetings/2026-11-24-server-save.md');
+  } finally {
+    running.server.close();
+  }
 });
