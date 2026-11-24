@@ -4,9 +4,11 @@ import { promises as fs } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
+import { createServer } from 'node:http';
 import { scaffold, profiles } from '../lib/template.mjs';
-import { collectSnapshot, backup, restore, safePath, validateRepo, assertPrivateRepository } from '../lib/runtime.mjs';
+import { collectSnapshot, backup, restore, safePath, validateRepo, assertPrivateRepository, updateFromSite } from '../lib/runtime.mjs';
 import { slugify, buildMeetingMarkdown, saveMeetingNote, startMeetingsServer } from '../lib/meetings.mjs';
+import { slugifyTask, createAgentWorktree, removeAgentWorktree, listGitRepos, listThreads, startAgentsServer } from '../lib/agents.mjs';
 
 const temp = await fs.mkdtemp(join(tmpdir(), 'second-brain-tests-'));
 process.env.SECOND_BRAIN_BACKUP_ROOT = join(temp, 'local-backups');
@@ -25,13 +27,14 @@ test('all six profiles generate English files and independent identities without
     assert.match(await fs.readFile(join(destination, '_knowledge/about-me.md'), 'utf8'), /Example User/);
     assert.match(await fs.readFile(join(destination, '_knowledge/goals.md'), 'utf8'), /Finish one meaningful project/);
     assert.match(await fs.readFile(join(destination, 'AGENTS.md'), 'utf8'), /fully customizable/);
-    assert.equal((await fs.readdir(join(destination, '_system/workflows'))).length, 7);
+    assert.equal((await fs.readdir(join(destination, '_system/workflows'))).length, 9);
     assert.equal((await fs.readdir(join(destination, '_templates'))).length, 7);
     assert.deepEqual((await fs.readdir(join(destination, '_sync/threads'))).sort(), ['README.md', 'completed'].sort());
     const names = (await collectSnapshot(destination)).map(file => file.path);
     assert.ok(names.includes('index.html'));
     assert.ok(names.includes('_system/scripts/runtime.mjs'));
     assert.ok(names.includes('_system/meetings/meetings.html'));
+    assert.ok(names.includes('_system/agents/agents.html'));
     assert.ok(names.includes('_meetings/README.md'));
     assert.ok(!names.some(name => name.startsWith('.obsidian/')));
   }
@@ -171,5 +174,90 @@ test('meeting module saves clean Markdown notes, avoids overwrites and rejects s
     assert.equal(saved.relativePath, '_meetings/2026-11-24-server-save.md');
   } finally {
     running.server.close();
+  }
+});
+
+test('agents module manages isolated Git worktrees, lists vault threads and blocks unsafe paths', async () => {
+  const destination = join(temp, 'agents-vault');
+  const projectsDir = join(temp, 'agents-projects');
+  const worktreeRoot = join(temp, 'agents-worktrees');
+  await scaffold(destination, { profile: 'professional' });
+  await fs.writeFile(join(destination, '_sync/threads/demo-thread.md'), '---\nstatus: active\nin_use_by: claude\nupdated: 2026-11-24\n---\n\n# Demo Thread\n');
+  const repoDir = join(projectsDir, 'demo-app');
+  await fs.mkdir(repoDir, { recursive: true });
+  spawnSync('git', ['init', '-b', 'main'], { cwd: repoDir });
+  await fs.writeFile(join(repoDir, 'README.md'), '# Demo\n');
+  spawnSync('git', ['add', 'README.md'], { cwd: repoDir });
+  spawnSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@localhost', 'commit', '-m', 'init'], { cwd: repoDir });
+
+  assert.equal(slugifyTask('Fix Login Flow!'), 'fix-login-flow');
+  const threads = await listThreads(destination, '_sync/threads');
+  assert.equal(threads.length, 1);
+  assert.equal(threads[0].owner, 'claude');
+
+  const created = await createAgentWorktree({ projectsDir, worktreeRoot, repoName: 'demo-app', agent: 'codex', task: 'Fix Login' });
+  assert.equal(created.branch, 'agent/codex-fix-login');
+  const repos = await listGitRepos(projectsDir);
+  assert.equal(repos.length, 1);
+  assert.ok(repos[0].worktrees.length >= 2);
+
+  await assert.rejects(removeAgentWorktree({ projectsDir, worktreeRoot, repoName: 'demo-app', worktreePath: repoDir }), /worktreeRoot/);
+  await removeAgentWorktree({ projectsDir, worktreeRoot, repoName: 'demo-app', worktreePath: created.path });
+
+  const srv = await startAgentsServer({
+    vaultRoot: destination,
+    htmlPath: join(destination, '_system/agents/agents.html'),
+    threadsDir: '_sync/threads',
+    projectsDir,
+    worktreeRoot,
+    port: 0
+  });
+  try {
+    const info = await (await fetch(`${srv.url}/api/info`)).json();
+    assert.equal(info.mode, 'local-vault');
+    const apiThreads = await (await fetch(`${srv.url}/api/threads`)).json();
+    assert.equal(apiThreads.items.length, 1);
+  } finally {
+    srv.server.close();
+  }
+});
+
+test('updateFromSite verifies SHA-256, updates system files and preserves personal notes', async () => {
+  const pkgRun = spawnSync(process.execPath, ['scripts/package.mjs'], { encoding: 'utf8' });
+  assert.equal(pkgRun.status, 0, pkgRun.stderr);
+
+  const distDir = resolve('dist');
+  const server = createServer(async (req, res) => {
+    const file = req.url === '/release.json' ? 'release.json' : req.url === '/second-brain-starter.zip' ? 'second-brain-starter.zip' : null;
+    if (!file) { res.writeHead(404).end(); return; }
+    res.writeHead(200).end(await fs.readFile(join(distDir, file)));
+  });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const { port } = server.address();
+  const url = `http://127.0.0.1:${port}`;
+
+  try {
+    const vault = join(temp, 'update-vault');
+    await scaffold(vault, { name: 'Original Owner', profile: 'business' });
+    await fs.writeFile(join(vault, '_knowledge/about-me.md'), '# My private bio\nKeep me intact.\n');
+    await fs.writeFile(join(vault, 'AGENTS.md'), '# Custom rules\nDo not overwrite.\n');
+    await fs.unlink(join(vault, '_system/agents/agents.html'));
+    await fs.unlink(join(vault, '_templates/meeting.md'));
+    await fs.writeFile(join(vault, 'index.html'), '<!-- outdated -->');
+
+    const dry = await updateFromSite({ vault, siteUrl: url, dryRun: true });
+    assert.ok(dry.updated.includes('index.html'));
+    assert.ok(dry.updated.includes('_system/agents/agents.html'));
+    assert.ok(dry.added.includes('_templates/meeting.md'));
+    assert.equal(await fs.readFile(join(vault, 'index.html'), 'utf8'), '<!-- outdated -->');
+
+    const applied = await updateFromSite({ vault, siteUrl: url, dryRun: false });
+    assert.equal(applied.version, '1.2.0');
+    assert.match(await fs.readFile(join(vault, '_system/agents/agents.html'), 'utf8'), /Second Brain Agents/);
+    assert.match(await fs.readFile(join(vault, '_templates/meeting.md'), 'utf8'), /## Summary/);
+    assert.equal(await fs.readFile(join(vault, '_knowledge/about-me.md'), 'utf8'), '# My private bio\nKeep me intact.\n');
+    assert.equal(await fs.readFile(join(vault, 'AGENTS.md'), 'utf8'), '# Custom rules\nDo not overwrite.\n');
+  } finally {
+    server.close();
   }
 });

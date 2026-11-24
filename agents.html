@@ -1,0 +1,599 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Lightweight parallel coding agent orchestrator for Second Brain. Isolate Claude, Codex and Gemini tasks in separate Git worktrees, inspect diffs and sync with vault threads.">
+<meta name="theme-color" content="#153e35">
+<title>Second Brain Agents - Parallel coding in isolated worktrees.</title>
+<style>
+:root{
+  --ink:#192c29;
+  --muted:#53645f;
+  --paper:#f7f9f6;
+  --white:#ffffff;
+  --line:#dce4dc;
+  --green:#153e35;
+  --green-soft:#204b40;
+  --lime:#ddedaa;
+  --danger:#a63232;
+  --danger-bg:#fbeaea;
+  --mono:ui-monospace,SFMono-Regular,Consolas,monospace;
+  --serif:Georgia,'Times New Roman',serif;
+  --sans:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.65 var(--sans)}
+a{color:inherit;text-underline-offset:4px}
+button,input,select{font:inherit}
+button{cursor:pointer;touch-action:manipulation}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #589b79;outline-offset:3px}
+
+.topbar{position:sticky;top:0;z-index:20;background:rgba(247,249,246,.97);border-bottom:1px solid var(--line)}
+.top-inner{max-width:1360px;margin:auto;padding:15px 4%;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:11px;text-decoration:none;font-size:17px;font-weight:650;letter-spacing:-.4px}
+.brand-icon{width:28px;height:28px;border:1px solid var(--green);border-radius:50%;position:relative;flex:none}
+.brand-icon:before,.brand-icon:after{content:'';position:absolute;border:1px solid var(--green);border-radius:50%;inset:4px 8px}
+.brand-icon:after{inset:8px 4px}
+.brand-tag{font:11px var(--mono);color:var(--muted);letter-spacing:.8px}
+.top-right{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.nav-link{font-size:14px;color:var(--muted);text-decoration:none}
+.nav-link:hover,.nav-link.current{color:var(--green);font-weight:600}
+.language{padding:3px;display:flex;border:1px solid var(--line);border-radius:40px;gap:2px}
+.language button{border:0;border-radius:30px;color:var(--muted);background:transparent;padding:5px 12px;font-size:13px}
+.language button[aria-pressed=true]{background:var(--green);color:#fff}
+
+.wrap{max-width:1360px;margin:auto;padding:34px 4% 72px}
+.header-row{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap;margin-bottom:28px;padding-bottom:22px;border-bottom:1px solid var(--line)}
+.eyebrow{font:11px/1.4 var(--mono);letter-spacing:1.6px;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+h1{font:clamp(32px,3.6vw,48px)/1.08 var(--serif);letter-spacing:-1.6px;font-weight:400;margin:0}
+h1 em{color:#47724f;font-weight:400}
+.status-pill{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;font:12px var(--mono);border:1px solid var(--line);background:var(--white);color:var(--muted)}
+.status-pill.connected{background:#eaf2e7;border-color:#98ba97;color:var(--green)}
+.dot{width:8px;height:8px;border-radius:50%;background:#99a8a2;flex:none}
+.status-pill.connected .dot{background:#2d7a4f}
+
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:28px;align-items:start}
+.card{background:var(--white);border:1px solid var(--line);border-radius:8px;padding:24px}
+.card + .card{margin-top:20px}
+.card-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.card h2{font:22px/1.25 var(--serif);font-weight:400;letter-spacing:-.5px;margin:0}
+.muted{color:var(--muted);font-size:13px}
+
+label.field{display:block;margin-bottom:14px}
+label.field span.lbl{display:block;font:11px var(--mono);font-weight:600;letter-spacing:.4px;color:var(--muted);margin-bottom:5px;text-transform:uppercase}
+input[type=text],select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink)}
+.row-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:9px 15px;border:1px solid var(--green);border-radius:6px;background:var(--green);color:#fff;font-size:14px;font-weight:600;text-decoration:none}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.secondary{background:transparent;color:var(--green);border-color:#bfd0c1}
+.btn.danger{background:transparent;color:var(--danger);border-color:#e0b4b4}
+.btn.small{padding:5px 10px;font-size:12px}
+.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+
+.cmd-box{background:#172b26;color:#e4eddd;border-radius:6px;overflow:hidden;margin:14px 0 0}
+.cmd-top{display:flex;justify-content:space-between;align-items:center;padding:8px 14px;border-bottom:1px solid #365047;font:12px var(--mono);color:#c1d1c2}
+.cmd-box pre{margin:0;padding:14px;font:12.5px/1.65 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+
+.callout{padding:12px 15px;border-left:3px solid #729560;background:#edf2e5;font-size:13px;margin:14px 0 0}
+.callout.error{border-left-color:var(--danger);background:var(--danger-bg);color:#6e1d1d}
+.hidden{display:none!important}
+
+.list{list-style:none;padding:0;margin:0}
+.list-item{padding:12px 0;border-bottom:1px solid var(--line)}
+.list-item:last-child{border-bottom:0}
+.item-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.item-title{font-weight:600;font-size:14px}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;font:11px var(--mono);background:#edf2ec;color:var(--muted);border:1px solid var(--line)}
+.badge.busy{background:#fff3cd;border-color:#e6cf8b;color:#745400}
+.badge.dirty{background:#fbeaea;border-color:#e6bcbc;color:#8a2c2c}
+.badge.clean{background:#eaf2e7;border-color:#b7d4b3;color:var(--green)}
+.item-meta{font:12px var(--mono);color:var(--muted);margin-top:4px;overflow-wrap:anywhere}
+
+.wt-box{margin-top:10px;padding-left:12px;border-left:2px solid var(--line)}
+.wt-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;flex-wrap:wrap;font:12.5px var(--mono)}
+
+.diff-view{background:#172b26;color:#e4eddd;border-radius:6px;padding:14px;font:12px/1.6 var(--mono);max-height:460px;overflow:auto;white-space:pre;margin-top:12px}
+.diff-add{color:#b7f0b1}
+.diff-del{color:#ffb3b3}
+.diff-hunk{color:#ddedaa}
+
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--green);color:#fff;padding:11px 22px;border-radius:6px;font-size:14px;z-index:40;display:none}
+.toast.show{display:block}
+footer{max-width:1360px;margin:0 auto;padding:24px 4% 40px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+
+@media(max-width:960px){.grid{grid-template-columns:1fr}}
+@media(max-width:640px){.row-2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="top-inner">
+    <a class="brand" href="index.html">
+      <span class="brand-icon" aria-hidden="true"></span>
+      <span>Second Brain</span>
+      <span class="brand-tag">AGENTS</span>
+    </a>
+    <div class="top-right">
+      <a class="nav-link" href="index.html" data-t="navGuide">Setup Guide</a>
+      <a class="nav-link" href="meetings.html" data-t="navMeetings">Meetings</a>
+      <a class="nav-link current" href="agents.html" data-t="navAgents">Agents</a>
+      <a class="nav-link" href="https://github.com/ThausDesigner/second-brain-starter" target="_blank" rel="noopener">GitHub</a>
+      <div class="language" role="group" aria-label="Interface language">
+        <button type="button" data-lang="en" aria-pressed="true">English</button>
+        <button type="button" data-lang="pt" aria-pressed="false">Português</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="header-row">
+    <div>
+      <p class="eyebrow" data-t="eyebrow">GIT WORKTREES · MULTI-AGENT · ZERO ELECTRON</p>
+      <h1 data-html="headline">Run agents in parallel.<br>Keep <em>clean branches.</em></h1>
+    </div>
+    <div class="status-pill" id="vault-status">
+      <span class="dot" aria-hidden="true"></span>
+      <span id="vault-status-text">Browser mode · command generator</span>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div>
+      <section class="card">
+        <div class="card-head">
+          <h2 data-t="spawnTitle">1. New isolated agent workspace</h2>
+          <span class="muted" data-t="spawnSub">One Git worktree per task</span>
+        </div>
+
+        <div class="row-2">
+          <label class="field">
+            <span class="lbl" data-t="lblRepo">Repository</span>
+            <select id="repo-select" class="hidden"></select>
+            <input type="text" id="repo-input" placeholder="my-project">
+          </label>
+          <label class="field">
+            <span class="lbl" data-t="lblAgent">Coding agent</span>
+            <select id="agent-select">
+              <option value="claude">Claude Code (claude)</option>
+              <option value="codex">Codex CLI (codex)</option>
+              <option value="agy">Antigravity (agy)</option>
+              <option value="gemini">Gemini CLI (gemini)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="row-2">
+          <label class="field">
+            <span class="lbl" data-t="lblTask">Task slug</span>
+            <input type="text" id="task-input" placeholder="hero-redesign">
+          </label>
+          <label class="field">
+            <span class="lbl" data-t="lblThread">Linked vault thread (optional)</span>
+            <select id="thread-select">
+              <option value="">None</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="controls">
+          <button type="button" class="btn hidden" id="btn-create-wt" data-t="btnCreateWt">Create worktree</button>
+          <button type="button" class="btn secondary" id="btn-copy-cmd" data-t="btnCopyCmd">Copy launch command</button>
+        </div>
+
+        <div class="cmd-box">
+          <div class="cmd-top">
+            <span data-t="cmdLabel">Isolated worktree + agent command</span>
+          </div>
+          <pre id="cmd-preview"></pre>
+        </div>
+
+        <div id="wt-feedback" class="callout hidden"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2 data-t="threadsTitle">2. Active vault threads</h2>
+          <button type="button" class="btn secondary small hidden" id="btn-refresh" data-t="btnRefresh">Refresh</button>
+        </div>
+        <ul class="list" id="threads-list">
+          <li class="muted" data-t="threadsEmpty">Run <code>npm run agents</code> inside your vault to load live threads and repositories.</li>
+        </ul>
+      </section>
+    </div>
+
+    <div>
+      <section class="card">
+        <div class="card-head">
+          <h2 data-t="reposTitle">3. Repositories & active worktrees</h2>
+          <span class="muted" id="projects-path"></span>
+        </div>
+        <ul class="list" id="repos-list">
+          <li class="muted" data-t="reposEmpty">Start the local server with <code>npm run agents</code> to inspect local Git repositories, manage worktrees and review diffs.</li>
+        </ul>
+      </section>
+
+      <section class="card hidden" id="diff-card">
+        <div class="card-head">
+          <h2 data-t="diffTitle">Live status & diff</h2>
+          <span class="muted" id="diff-target"></span>
+        </div>
+        <div id="diff-status" class="item-meta"></div>
+        <div id="diff-view" class="diff-view"></div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <span>Second Brain Starter · v1.2.0 · MIT</span>
+  <span data-t="footerNote">Runs locally on 127.0.0.1 with zero runtime dependencies. Worktrees stay outside your vault and Drive.</span>
+</footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const translations = {
+  en: {
+    navGuide: 'Setup Guide',
+    navMeetings: 'Meetings',
+    navAgents: 'Agents',
+    eyebrow: 'GIT WORKTREES · MULTI-AGENT · ZERO ELECTRON',
+    headline: 'Run agents in parallel.<br>Keep <em>clean branches.</em>',
+    spawnTitle: '1. New isolated agent workspace',
+    spawnSub: 'One Git worktree per task',
+    lblRepo: 'Repository',
+    lblAgent: 'Coding agent',
+    lblTask: 'Task slug',
+    lblThread: 'Linked vault thread (optional)',
+    btnCreateWt: 'Create worktree',
+    btnCopyCmd: 'Copy launch command',
+    cmdLabel: 'Isolated worktree + agent command',
+    threadsTitle: '2. Active vault threads',
+    btnRefresh: 'Refresh',
+    reposTitle: '3. Repositories & active worktrees',
+    diffTitle: 'Live status & diff',
+    footerNote: 'Runs locally on 127.0.0.1 with zero runtime dependencies. Worktrees stay outside your vault and Drive.',
+    browserMode: 'Browser mode · command generator',
+    localMode: (name) => `Connected to ${name} · live Git worktrees`,
+    copied: 'Command copied to clipboard.',
+    created: (branch, path) => `Created branch ${branch} at ${path}`,
+    removed: (path) => `Removed worktree ${path}`,
+    launched: 'Opened terminal in worktree.',
+    noThreads: 'No active threads found in vault.',
+    noRepos: 'No Git repositories found in configured projects folder.',
+    noDiff: 'Working tree clean (no unstaged diff).',
+    btnDiff: 'Diff',
+    btnTerm: 'Terminal',
+    btnRemove: 'Remove',
+    free: 'free'
+  },
+  pt: {
+    navGuide: 'Guia de instalação',
+    navMeetings: 'Reuniões',
+    navAgents: 'Agentes',
+    eyebrow: 'GIT WORKTREES · MULTI-AGENTE · SEM ELECTRON',
+    headline: 'Rode agentes em paralelo.<br>Mantenha <em>branches limpas.</em>',
+    spawnTitle: '1. Novo workspace isolado de agente',
+    spawnSub: 'Um Git worktree por tarefa',
+    lblRepo: 'Repositório',
+    lblAgent: 'Agente de código',
+    lblTask: 'Slug da tarefa',
+    lblThread: 'Fio do vault vinculado (opcional)',
+    btnCreateWt: 'Criar worktree',
+    btnCopyCmd: 'Copiar comando',
+    cmdLabel: 'Comando de worktree isolado + agente',
+    threadsTitle: '2. Fios ativos no vault',
+    btnRefresh: 'Atualizar',
+    reposTitle: '3. Repositórios e worktrees ativos',
+    diffTitle: 'Status e diff ao vivo',
+    footerNote: 'Roda localmente em 127.0.0.1 sem dependências. Worktrees ficam fora do vault e do Drive.',
+    browserMode: 'Modo navegador · gerador de comandos',
+    localMode: (name) => `Conectado a ${name} · Git worktrees ao vivo`,
+    copied: 'Comando copiado.',
+    created: (branch, path) => `Branch ${branch} criada em ${path}`,
+    removed: (path) => `Worktree removido: ${path}`,
+    launched: 'Terminal aberto no worktree.',
+    noThreads: 'Nenhum fio ativo encontrado no vault.',
+    noRepos: 'Nenhum repositório Git encontrado na pasta de projetos.',
+    noDiff: 'Working tree limpo (sem diff pendente).',
+    btnDiff: 'Diff',
+    btnTerm: 'Terminal',
+    btnRemove: 'Remover',
+    free: 'livre'
+  }
+};
+
+let lang = localStorage.getItem('second-brain-guide-language') === 'pt' ? 'pt' : 'en';
+let vaultInfo = null;
+let cachedRepos = [];
+let cachedThreads = [];
+
+const $ = (id) => document.getElementById(id);
+const toast = (msg) => {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('show'), 2800);
+};
+
+function setFeedback(msg, isError = false) {
+  const el = $('wt-feedback');
+  if (!msg) { el.classList.add('hidden'); return; }
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  el.classList.toggle('error', isError);
+}
+
+function slug(text) {
+  return String(text || 'task').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || 'task';
+}
+
+function updateCommandPreview() {
+  const repo = vaultInfo ? $('repo-select').value : ($('repo-input').value.trim() || 'my-project');
+  const agent = $('agent-select').value;
+  const taskSlug = slug($('task-input').value);
+  const thread = $('thread-select').value;
+  const branch = `agent/${agent}-${taskSlug}`;
+  const wtBase = vaultInfo ? `${vaultInfo.worktreeRoot}/${repo}/${agent}-${taskSlug}` : `../.second-brain-worktrees/${repo}/${agent}-${taskSlug}`;
+  const prompt = thread ? `Read AGENTS.md and continue thread ${thread}.` : `Read AGENTS.md and work on ${taskSlug}.`;
+  const runAgent = agent === 'claude' ? `claude "${prompt}"`
+    : agent === 'codex' ? `codex "${prompt}"`
+    : agent === 'agy' ? 'agy' : 'gemini';
+  $('cmd-preview').textContent = `git worktree add -b "${branch}" "${wtBase}"\ncd "${wtBase}"\n${runAgent}`;
+}
+
+function applyLanguage() {
+  document.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en';
+  const t = translations[lang];
+  document.querySelectorAll('[data-lang]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
+  document.querySelectorAll('[data-t]').forEach(el => { if (typeof t[el.dataset.t] === 'string') el.textContent = t[el.dataset.t]; });
+  document.querySelectorAll('[data-html]').forEach(el => { if (typeof t[el.dataset.html] === 'string') el.innerHTML = t[el.dataset.html]; });
+  $('vault-status-text').textContent = vaultInfo ? t.localMode(vaultInfo.vaultName) : t.browserMode;
+  if (vaultInfo) { renderThreads(); renderRepos(); }
+}
+
+function renderThreads() {
+  const t = translations[lang];
+  const list = $('threads-list');
+  const select = $('thread-select');
+  const currentVal = select.value;
+  list.innerHTML = '';
+  select.innerHTML = `<option value="">${lang === 'pt' ? 'Nenhum' : 'None'}</option>`;
+
+  if (!cachedThreads.length) {
+    list.innerHTML = `<li class="muted">${t.noThreads}</li>`;
+    return;
+  }
+  for (const item of cachedThreads) {
+    const opt = document.createElement('option');
+    opt.value = item.relativePath;
+    opt.textContent = `${item.file} (${item.owner || t.free})`;
+    select.appendChild(opt);
+
+    const li = document.createElement('li');
+    li.className = 'list-item';
+    li.innerHTML = `
+      <div class="item-top">
+        <span class="item-title"></span>
+        <span class="badge ${item.owner ? 'busy' : 'clean'}">${item.owner || t.free}</span>
+      </div>
+      <div class="item-meta"></div>
+    `;
+    li.querySelector('.item-title').textContent = item.title;
+    li.querySelector('.item-meta').textContent = `${item.relativePath}${item.updated ? ' · ' + item.updated : ''}`;
+    list.appendChild(li);
+  }
+  if (currentVal) select.value = currentVal;
+}
+
+function renderDiffText(raw) {
+  const view = $('diff-view');
+  view.innerHTML = '';
+  if (!raw || !raw.trim()) {
+    view.textContent = translations[lang].noDiff;
+    return;
+  }
+  for (const line of raw.split('\n')) {
+    const span = document.createElement('div');
+    if (line.startsWith('+') && !line.startsWith('+++')) span.className = 'diff-add';
+    else if (line.startsWith('-') && !line.startsWith('---')) span.className = 'diff-del';
+    else if (line.startsWith('@@') || line.startsWith('diff --git')) span.className = 'diff-hunk';
+    span.textContent = line;
+    view.appendChild(span);
+  }
+}
+
+async function inspectDiff(path) {
+  const res = await fetch(`/api/diff?path=${encodeURIComponent(path)}`, { cache: 'no-store' });
+  const data = await res.json();
+  if (!res.ok) { setFeedback(data.error || 'Could not load diff', true); return; }
+  $('diff-card').classList.remove('hidden');
+  $('diff-target').textContent = data.path;
+  $('diff-status').textContent = data.status || translations[lang].noDiff;
+  renderDiffText(data.diff);
+  $('diff-card').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+async function launchTerminal(path) {
+  const res = await fetch('/api/launch', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ worktreePath: path, agent: $('agent-select').value, threadPath: $('thread-select').value })
+  });
+  const data = await res.json();
+  if (!res.ok) { setFeedback(data.error || 'Launch failed', true); return; }
+  if (data.command) navigator.clipboard?.writeText(data.command).catch(() => {});
+  toast(data.launched ? translations[lang].launched : translations[lang].copied);
+}
+
+async function removeWorktree(repoName, wtPath) {
+  const res = await fetch('/api/worktree/remove', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ repo: repoName, worktreePath: wtPath })
+  });
+  const data = await res.json();
+  if (!res.ok) { setFeedback(data.error || 'Could not remove worktree', true); return; }
+  setFeedback(translations[lang].removed(wtPath));
+  await refreshAll();
+}
+
+function renderRepos() {
+  const t = translations[lang];
+  const list = $('repos-list');
+  const select = $('repo-select');
+  const prev = select.value;
+  list.innerHTML = '';
+  select.innerHTML = '';
+
+  if (!cachedRepos.length) {
+    list.innerHTML = `<li class="muted">${t.noRepos}</li>`;
+    return;
+  }
+
+  for (const repo of cachedRepos) {
+    const opt = document.createElement('option');
+    opt.value = repo.name;
+    opt.textContent = `${repo.name} (${repo.branch})`;
+    select.appendChild(opt);
+
+    const li = document.createElement('li');
+    li.className = 'list-item';
+
+    const top = document.createElement('div');
+    top.className = 'item-top';
+    const title = document.createElement('span');
+    title.className = 'item-title';
+    title.textContent = repo.name;
+
+    const actions = document.createElement('div');
+    actions.className = 'controls';
+    const bBranch = document.createElement('span');
+    bBranch.className = 'badge';
+    bBranch.textContent = repo.branch;
+    const bDirty = document.createElement('span');
+    bDirty.className = `badge ${repo.dirtyCount ? 'dirty' : 'clean'}`;
+    bDirty.textContent = repo.dirtyCount ? `${repo.dirtyCount} changed` : 'clean';
+    const btnDiff = document.createElement('button');
+    btnDiff.type = 'button';
+    btnDiff.className = 'btn secondary small';
+    btnDiff.textContent = t.btnDiff;
+    btnDiff.onclick = () => inspectDiff(repo.path);
+    actions.append(bBranch, bDirty, btnDiff);
+    top.append(title, actions);
+    li.appendChild(top);
+
+    const extraWts = (repo.worktrees || []).filter(w => w.path.toLowerCase() !== repo.path.toLowerCase());
+    if (extraWts.length) {
+      const box = document.createElement('div');
+      box.className = 'wt-box';
+      for (const wt of extraWts) {
+        const row = document.createElement('div');
+        row.className = 'wt-row';
+        const info = document.createElement('span');
+        info.textContent = `${wt.branch || wt.head} · ${wt.path}`;
+        const ctrls = document.createElement('div');
+        ctrls.className = 'controls';
+        const dBtn = document.createElement('button');
+        dBtn.type = 'button'; dBtn.className = 'btn secondary small'; dBtn.textContent = t.btnDiff;
+        dBtn.onclick = () => inspectDiff(wt.path);
+        const lBtn = document.createElement('button');
+        lBtn.type = 'button'; lBtn.className = 'btn secondary small'; lBtn.textContent = t.btnTerm;
+        lBtn.onclick = () => launchTerminal(wt.path);
+        const rBtn = document.createElement('button');
+        rBtn.type = 'button'; rBtn.className = 'btn danger small'; rBtn.textContent = t.btnRemove;
+        rBtn.onclick = () => removeWorktree(repo.name, wt.path);
+        ctrls.append(dBtn, lBtn, rBtn);
+        row.append(info, ctrls);
+        box.appendChild(row);
+      }
+      li.appendChild(box);
+    }
+    list.appendChild(li);
+  }
+  if (prev) select.value = prev;
+  updateCommandPreview();
+}
+
+async function refreshAll() {
+  if (!vaultInfo) return;
+  const [trRes, rpRes] = await Promise.all([
+    fetch('/api/threads', { cache: 'no-store' }),
+    fetch('/api/repos', { cache: 'no-store' })
+  ]);
+  cachedThreads = (await trRes.json()).items || [];
+  cachedRepos = (await rpRes.json()).items || [];
+  renderThreads();
+  renderRepos();
+}
+
+async function loadLocalVault() {
+  try {
+    const res = await fetch('/api/info', { cache: 'no-store' });
+    if (!res.ok) return;
+    const info = await res.json();
+    if (info.mode !== 'local-vault') return;
+    vaultInfo = info;
+    $('vault-status').classList.add('connected');
+    $('btn-create-wt').classList.remove('hidden');
+    $('btn-refresh').classList.remove('hidden');
+    $('repo-select').classList.remove('hidden');
+    $('repo-input').classList.add('hidden');
+    $('projects-path').textContent = info.projectsDir || '';
+    applyLanguage();
+    await refreshAll();
+  } catch {}
+}
+
+document.querySelectorAll('[data-lang]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    lang = btn.dataset.lang;
+    localStorage.setItem('second-brain-guide-language', lang);
+    applyLanguage();
+  });
+});
+
+['repo-select', 'repo-input', 'agent-select', 'task-input', 'thread-select'].forEach(id => {
+  $(id).addEventListener('input', updateCommandPreview);
+  $(id).addEventListener('change', updateCommandPreview);
+});
+
+$('btn-copy-cmd').addEventListener('click', async () => {
+  await navigator.clipboard.writeText($('cmd-preview').textContent);
+  toast(translations[lang].copied);
+});
+
+$('btn-refresh').addEventListener('click', refreshAll);
+
+$('btn-create-wt').addEventListener('click', async () => {
+  setFeedback('');
+  try {
+    const res = await fetch('/api/worktree/create', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        repo: $('repo-select').value,
+        agent: $('agent-select').value,
+        task: $('task-input').value.trim() || 'task',
+        threadPath: $('thread-select').value
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Could not create worktree.');
+    $('cmd-preview').textContent = data.command;
+    setFeedback(translations[lang].created(data.branch, data.path));
+    await refreshAll();
+  } catch (error) {
+    setFeedback(error.message, true);
+  }
+});
+
+applyLanguage();
+updateCommandPreview();
+loadLocalVault();
+</script>
+</body>
+</html>

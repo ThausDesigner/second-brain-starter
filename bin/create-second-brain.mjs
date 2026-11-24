@@ -6,9 +6,9 @@ import { resolve } from 'node:path';
 import { existsSync, readdirSync } from 'node:fs';
 import { scaffold } from '../lib/template.mjs';
 import { installTools, installAI } from '../lib/system.mjs';
-import { backup, restore, doctor } from '../lib/runtime.mjs';
+import { backup, restore, doctor, updateFromSite } from '../lib/runtime.mjs';
 
-const help = `Second Brain Starter 1.1.0
+const help = `Second Brain Starter 1.2.0
 
 create-second-brain [folder] [options]
   --name "Your name"       Personalize the initial profile
@@ -18,6 +18,8 @@ create-second-brain [folder] [options]
   --install-tools         Install Git, GitHub CLI, Obsidian and Drive (Windows/macOS)
   --github OWNER/REPO     Create/use PRIVATE personal backup; requires gh login
   --restore OWNER/REPO    Restore a private backup into a NEW/EMPTY folder
+  --update                Safely update system tools in an existing vault from the Vercel site
+  --dry-run               Preview --update changes without writing files
   --yes                   Noninteractive; system/account prompts can still occur
   --help                  Show help
 
@@ -30,9 +32,14 @@ try {
   if (Number(process.versions.node.split('.')[0]) < 22) throw new Error('Node.js 22+ required: https://nodejs.org/en/download');
   const { values: opts, positionals } = parseArgs({ allowPositionals: true, options: {
     name: { type: 'string' }, profile: { type: 'string' }, focus: { type: 'string' }, ai: { type: 'string' }, github: { type: 'string' },
-    restore: { type: 'string' }, 'install-tools': { type: 'boolean' }, yes: { type: 'boolean' }, help: { type: 'boolean' }
+    restore: { type: 'string' }, 'install-tools': { type: 'boolean' }, update: { type: 'boolean' }, 'dry-run': { type: 'boolean' }, yes: { type: 'boolean' }, help: { type: 'boolean' }
   }});
   if (opts.help) { console.log(help); process.exit(0); }
+  if (opts.update) {
+    const target = resolve(positionals[0] || process.cwd());
+    await updateFromSite({ vault: target, dryRun: Boolean(opts['dry-run']) });
+    process.exit(0);
+  }
   if (positionals.length > 1) throw new Error('Only one destination folder is allowed. Quote paths containing spaces.');
   if (opts.restore && opts.github) throw new Error('Use --restore or --github, not both.');
   const rl = !opts.yes && stdin.isTTY ? createInterface({ input: stdin, output: stdout }) : null;
