@@ -2,7 +2,7 @@
 
 **Your context. Your files. Your way.**
 
-A fresh, customizable English-language second brain made of Markdown notes, reusable templates and AI workflows. Use Obsidian to navigate it, a folder-aware AI to work with it, Google Drive to sync the notes and a separate private GitHub repository for recoverable snapshots.
+A fresh, customizable English-language second brain made of Markdown notes, reusable templates and AI workflows. Use your preferred editor or folder-aware AI to work with it, Google Drive to sync the notes and a separate private GitHub repository for recoverable snapshots.
 
 **[Open the setup & handoff page](https://second-brain-starter-sigma.vercel.app)** · **[Download the complete ZIP](https://second-brain-starter-sigma.vercel.app/second-brain-starter.zip)** · **[Full text installation guide](docs/HANDOFF.md)**
 
@@ -75,7 +75,7 @@ The macOS bootstrap uses Homebrew `node@24` if an acceptable Node.js is missing.
 
 ### From the ZIP, without a terminal
 
-Download and extract into a new directory. Open **`vault/`** as a vault in Obsidian. Install your chosen apps manually. Open `index.html` in a browser for the bilingual guide. The included `installer/` directory contains the complete source for later use.
+Download and extract into a new directory. Open **`vault/`** in your preferred editor (VS Code, Cursor, Antigravity or any Markdown editor) or terminal. Install your chosen apps manually. Open `index.html` in a browser for the bilingual guide. The included `installer/` directory contains the complete source for later use.
 
 ### From a local source checkout
 
@@ -91,7 +91,6 @@ create-second-brain --help
 | Requirement | Purpose | Automatic installation |
 |---|---|---|
 | Node.js 22+ with npm/npx | Installer and helper scripts; not needed to read Markdown | Bootstrap on Windows/macOS |
-| Obsidian | Note navigation and native Templates plugin | `--install-tools` on Windows/macOS |
 | Git | Version history for optional backups | `--install-tools` on Windows/macOS |
 | GitHub CLI (`gh`) | Account authentication and private repository operations | `--install-tools` on Windows/macOS |
 | Google Drive for desktop | Optional file synchronization across computers | `--install-tools` on Windows/macOS |
@@ -100,16 +99,15 @@ create-second-brain --help
 
 You also need your own Google account for Drive, GitHub account for remote backups and eligible account/API access for the AI provider. Sign-ins, MFA, licenses and OS permissions are completed by you. The installer does not buy subscriptions or change organization policies. Vendor usage limits and terms apply.
 
-Windows automation uses the exact WinGet IDs `OpenJS.NodeJS.LTS`, `Git.Git`, `GitHub.cli`, `Obsidian.Obsidian` and `Google.GoogleDrive`. macOS uses Homebrew. Linux can generate and work with the vault, but prerequisites are manual and Google Drive has no official Linux desktop client. Mobile setup is separate; Google Drive alone is not officially supported for Obsidian vault sync on iOS.
+Windows automation uses the exact WinGet IDs `OpenJS.NodeJS.LTS`, `Git.Git`, `GitHub.cli` and `Google.GoogleDrive`. macOS uses Homebrew. Linux can generate and work with the vault, but prerequisites are manual and Google Drive has no official Linux desktop client. Mobile setup is separate.
 
-## Connect Obsidian, Drive and your AI
+## Connect Drive and your AI
 
 1. In Google Drive for desktop, sign in and choose a specific folder in My Drive for the vault. Mark the vault **Available offline** and wait for sync. Do not mirror an entire large Drive just for this.
 2. Create your vault in that new local folder, or extract the ZIP vault there.
-3. In Obsidian, choose **Open folder as vault** and select that exact folder.
-4. Open the same folder in your chosen AI tool, or run `codex`, `claude` or `gemini` from a terminal inside it. Sign in with the provider.
-5. Say: **Read AGENTS.md and run onboarding. Ask one question at a time and suggest a profile based on my answers.**
-6. Check that the AI can read your notes and save a harmless, user-approved test note.
+3. Open that exact folder in your preferred editor (VS Code, Cursor, Antigravity or any Markdown editor) and/or in your chosen AI tool, or run `codex`, `claude` or `gemini` from a terminal inside it. Sign in with the provider.
+4. Say: **Read AGENTS.md and run onboarding. Ask one question at a time and suggest a profile based on my answers.**
+5. Check that the AI can read your notes and save a harmless, user-approved test note.
 
 Cloud chats do not automatically see local files. They need a connector, uploads or a local-access tool. Hosted GitHub agents cannot directly use your computer's Drive path. On another computer, install and authenticate the tools again, then open the existing synchronized vault. Do not generate a new empty vault over it.
 
@@ -119,7 +117,7 @@ Use one active editing computer at a time. Run end-session, verify the handoff, 
 
 Say `run onboarding`, `run sync`, `run capture`, `run daily-briefing`, `run weekly-review` or `run end-session` to your AI. It reads the matching Markdown workflow. These are natural-language instructions, not universal built-in slash commands.
 
-Six note templates cover work threads, projects, decisions, learning, research and captures. The core Obsidian Templates plugin points to `_templates/`. No community plugins are installed.
+Seven note templates in `_templates/` cover work threads, projects, decisions, learning, research, captures and meetings. No extra note app or plugins are required.
 
 ```text
 AGENTS.md                  Shared AI instructions
@@ -152,7 +150,7 @@ npm run backup -- YOUR-USERNAME/my-second-brain
 
 The command creates a private repo if needed, rejects public/fork/unrelated destinations, and uses a separate local Git working copy under `~/.second-brain-backups/`. That folder must be outside Drive and all other sync services. If your home directory is synced, set `SECOND_BRAIN_BACKUP_ROOT` to an unsynced local folder. Git metadata does not live in the vault. The destination is remembered after success; later run `npm run backup`.
 
-Backups cover allowlisted text notes and system files only, up to 2 MiB each. Attachments, binaries, source-code projects, symlinks, local `.obsidian` settings and credential-like filenames are excluded. Back up media separately. Basic secret checks are not comprehensive privacy detection. Review what you store before uploading it.
+Backups cover allowlisted text notes and system files only, up to 2 MiB each. Attachments, binaries, source-code projects, hidden editor settings and credential-like filenames are excluded. Back up media separately. Basic secret checks are not comprehensive privacy detection. Review what you store before uploading it.
 
 Test recovery into a separate, new/empty folder:
 
@@ -180,6 +178,6 @@ npm run preview
 
 ## Official setup references
 
-[Obsidian synchronization](https://help.obsidian.md/sync-notes), [Drive streaming/mirroring](https://support.google.com/drive/answer/13401938), [Drive offline files](https://support.google.com/drive/answer/2375012), [Node.js](https://nodejs.org/en/download), [npm exec](https://docs.npmjs.com/cli/v11/commands/npm-exec/), [GitHub CLI login](https://cli.github.com/manual/gh_auth_login), [private repositories](https://cli.github.com/manual/gh_repo_create), [Codex CLI](https://developers.openai.com/codex/cli), [Claude Code](https://code.claude.com/docs/en/setup), [Gemini CLI](https://geminicli.com/docs/get-started/installation/).
+[Drive streaming/mirroring](https://support.google.com/drive/answer/13401938), [Drive offline files](https://support.google.com/drive/answer/2375012), [Node.js](https://nodejs.org/en/download), [npm exec](https://docs.npmjs.com/cli/v11/commands/npm-exec/), [GitHub CLI login](https://cli.github.com/manual/gh_auth_login), [private repositories](https://cli.github.com/manual/gh_repo_create), [Codex CLI](https://developers.openai.com/codex/cli), [Claude Code](https://code.claude.com/docs/en/setup), [Gemini CLI](https://geminicli.com/docs/get-started/installation/).
 
 MIT for this starter's original code and templates. Third-party products retain their own terms.

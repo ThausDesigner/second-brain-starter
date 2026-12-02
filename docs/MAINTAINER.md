@@ -28,7 +28,7 @@ This does not prove WinGet/Homebrew installation on a clean machine, every AI pr
 
 ## Privacy and recovery limits
 
-Snapshots include only allowed text paths and extensions, at most 2 MiB per file. They exclude media, nested code projects, `.obsidian`, symlinks and known credential filenames. The secret pattern check catches several token/private-key forms; it cannot detect all personal information. Private repositories are access control, not an assurance that uploading a given document is appropriate.
+Snapshots include only allowed text paths and extensions, at most 2 MiB per file. They exclude media, nested code projects, hidden editor config folders, symlinks and known credential filenames. The secret pattern check catches several token/private-key forms; it cannot detect all personal information. Private repositories are access control, not an assurance that uploading a given document is appropriate.
 
 The backup working directory must be local and outside every file-sync service. The default is `~/.second-brain-backups/`; a user with a synced home directory should override `SECOND_BRAIN_BACKUP_ROOT`. Conflicting history stops the push. No force-push or automatic merge is attempted. Current snapshot manifests determine restore coverage; old deleted paths can remain in Git history. Back up excluded attachments separately.
 

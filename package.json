@@ -1,7 +1,7 @@
 {
   "name": "@thausdesigner/create-second-brain",
-  "version": "1.2.0",
-  "description": "A fresh, bilingual Markdown second brain with Obsidian, AI handoffs, bot-free meeting notes, parallel Git worktree agents and private GitHub backups.",
+  "version": "1.3.0",
+  "description": "A fresh, bilingual Markdown second brain with AI handoffs, bot-free meeting notes, parallel Git worktree agents and private GitHub backups.",
   "type": "module",
   "bin": { "create-second-brain": "bin/create-second-brain.mjs" },
   "engines": { "node": ">=22" },

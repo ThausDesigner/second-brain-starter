@@ -8,14 +8,14 @@ import { scaffold } from '../lib/template.mjs';
 import { installTools, installAI } from '../lib/system.mjs';
 import { backup, restore, doctor, updateFromSite } from '../lib/runtime.mjs';
 
-const help = `Second Brain Starter 1.2.0
+const help = `Second Brain Starter 1.3.0
 
 create-second-brain [folder] [options]
   --name "Your name"       Personalize the initial profile
   --profile personal|student|creator|professional|business|custom
   --focus "Your focus"     Optional initial priority, editable later
   --ai none|codex|claude|gemini|all   Install selected AI CLI (default: none)
-  --install-tools         Install Git, GitHub CLI, Obsidian and Drive (Windows/macOS)
+  --install-tools         Install Git, GitHub CLI and Drive (Windows/macOS)
   --github OWNER/REPO     Create/use PRIVATE personal backup; requires gh login
   --restore OWNER/REPO    Restore a private backup into a NEW/EMPTY folder
   --update                Safely update system tools in an existing vault from the Vercel site
@@ -55,7 +55,7 @@ try {
     if (focus.length > 300 || /[\r\n\x00-\x1f]/.test(focus)) throw new Error('Focus must be one line, up to 300 characters.');
     const ai = opts.ai || await ask('AI CLI to install: none, codex, claude, gemini, all', 'none');
     if (!['none', 'codex', 'claude', 'gemini', 'all'].includes(ai)) throw new Error('Invalid --ai selection.');
-    const tools = opts['install-tools'] || ['y', 'yes'].includes((await ask('Install Git, GitHub CLI, Obsidian and Drive? (y/n)', 'n')).toLowerCase());
+    const tools = opts['install-tools'] || ['y', 'yes'].includes((await ask('Install Git, GitHub CLI and Drive? (y/n)', 'n')).toLowerCase());
     if (tools) installTools();
     if (ai !== 'none') installAI(ai);
     if (opts.restore) {
@@ -67,7 +67,7 @@ try {
       if (repo) await backup({ vault: folder, repo });
     }
     await doctor(folder);
-    console.log('\nOpen index.html in your browser. In Obsidian: Open folder as vault. Sign in to Drive and make this folder available offline. Open your AI in this folder and say: read AGENTS.md and run onboarding. Sign-ins and permissions are manual.');
+    console.log('\nOpen index.html in your browser. Open this folder in your preferred editor or AI tool. Sign in to Drive and make this folder available offline. Open your AI in this folder and say: read AGENTS.md and run onboarding. Sign-ins and permissions are manual.');
   } finally { rl?.close(); }
 } catch (error) {
   console.error(`\n${error.message}\nA created vault is kept if a later account/backup step fails.`);

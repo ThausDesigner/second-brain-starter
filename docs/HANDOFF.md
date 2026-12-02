@@ -5,7 +5,7 @@ This is a new, generic English-language second brain. It contains no personal no
 ## Inside this download
 
 - `index.html`: standalone setup guide with an English/Portuguese toggle. Open it in a browser.
-- `vault/`: your ready-to-open, fully customizable Obsidian vault. This is the folder to open as a vault.
+- `vault/`: your ready-to-open, fully customizable Markdown vault. Open this folder in your preferred editor or AI tool.
 - `installer/`: complete Node.js installer source, scripts, documentation and tests.
 - `LICENSE`: MIT license for this starter's original files. Third-party apps have their own terms.
 
@@ -20,7 +20,7 @@ Personal, student/researcher, creator, professional, business owner or custom. P
 ## Quick manual setup
 
 1. Extract the ZIP into a new folder. Keep personal notes out of the public starter repository.
-2. Install Obsidian, open **Open folder as vault**, and select `vault/`.
+2. Open `vault/` in your preferred editor (VS Code, Cursor, Antigravity or any Markdown editor) or terminal.
 3. If you want Drive sync, place the vault in a specific My Drive folder through Drive for desktop on Windows/macOS. Mark just that folder available offline and wait for sync.
 4. Install one folder-aware AI, open that exact folder and sign in. Say: **Read AGENTS.md and run onboarding. Ask one question at a time.**
 5. Confirm the AI can read/write the folder before relying on saved handoffs.
@@ -60,7 +60,7 @@ From the included `installer/` folder you can also run `node bin/create-second-b
 
 ## Requirements and limits
 
-Obsidian for note navigation. One file-aware AI for AI workflows. Node.js 22+ for installer/helper scripts. Git, GitHub CLI and a GitHub account for private versioned backups. Google Drive desktop and a Google account if using Drive sync. Windows automation requires WinGet; macOS automation requires Homebrew. Linux requires manually installed prerequisites; Google Drive has no official Linux desktop client. Mobile needs a separately suitable sync method, and Drive alone is not officially supported for Obsidian vault sync on iOS.
+One file-aware AI for AI workflows, plus your preferred editor or terminal. Node.js 22+ for installer/helper scripts. Git, GitHub CLI and a GitHub account for private versioned backups. Google Drive desktop and a Google account if using Drive sync. Windows automation requires WinGet; macOS automation requires Homebrew. Linux requires manually installed prerequisites; Google Drive has no official Linux desktop client. Mobile needs a separately suitable sync method.
 
 No web frameworks, database or runtime npm dependencies are required. Community plugins are not installed. AI plans, storage quotas and service terms are provided by the vendors and may change. Accounts and subscriptions are not included.
 
@@ -76,7 +76,7 @@ npm run backup -- YOUR-USERNAME/my-second-brain
 
 The command creates a new private repo if needed. It refuses public repos and unrelated backup identities. The first successful backup remembers the destination; use `npm run backup` later. Keep the separate local Git working copy at `~/.second-brain-backups/` outside all cloud-sync services. If home is synced, set `SECOND_BRAIN_BACKUP_ROOT` to an unsynced local folder. No `.git` directory is created inside the vault.
 
-Backup includes allowlisted text notes and system files only, up to 2 MiB per file. It skips binaries, attachments, code projects, local Obsidian settings, symlinks and credential-like filenames. Basic secret checks are not comprehensive privacy detection. Review your notes before uploading. Back up media separately.
+Backup includes allowlisted text notes and system files only, up to 2 MiB per file. It skips binaries, attachments, code projects, hidden editor settings, symlinks and credential-like filenames. Basic secret checks are not comprehensive privacy detection. Review your notes before uploading. Back up media separately.
 
 To test recovery into a new, empty folder:
 
@@ -88,7 +88,7 @@ No existing vault is overwritten. Restore checks file hashes from the snapshot m
 
 ## Switch computers
 
-Finish the session and save a handoff. Close the editing session, wait for Drive to finish uploading, then wait for download on the next computer. Open the same folder in Obsidian and the AI and say **Read AGENTS.md and run sync.** Install tools and authenticate on each machine. Your AI chat history and secrets are not synced; the portable context is in the notes.
+Finish the session and save a handoff. Close the editing session, wait for Drive to finish uploading, then wait for download on the next computer. Open the same folder in your editor and AI and say **Read AGENTS.md and run sync.** Install tools and authenticate on each machine. Your AI chat history and secrets are not synced; the portable context is in the notes.
 
 Do not edit concurrently from multiple computers. Avoid overlapping bidirectional sync services. The thread ownership field coordinates people but is not a distributed file lock. If Drive is unavailable, recover the last GitHub snapshot into a separate folder.
 

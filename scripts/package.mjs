@@ -57,5 +57,7 @@ await fs.writeFile(join(dist, 'second-brain-starter.zip.sha256'), `${hash}  seco
 await fs.copyFile(join(root, 'index.html'), join(dist, 'index.html'));
 await fs.copyFile(join(root, 'meetings.html'), join(dist, 'meetings.html'));
 await fs.copyFile(join(root, 'agents.html'), join(dist, 'agents.html'));
-await fs.writeFile(join(dist, 'release.json'), JSON.stringify({ version: '1.2.0', files: entries.length, bytes: archive.length, sha256: hash }, null, 2));
+await fs.copyFile(join(root, 'scripts/update-windows.ps1'), join(dist, 'update-windows.ps1'));
+await fs.copyFile(join(root, 'scripts/update-windows.cmd'), join(dist, 'update-windows.cmd'));
+await fs.writeFile(join(dist, 'release.json'), JSON.stringify({ version: '1.3.0', files: entries.length, bytes: archive.length, sha256: hash }, null, 2));
 console.log(JSON.stringify({ directory: dist, archive: 'second-brain-starter.zip', entries: entries.length, bytes: archive.length, sha256: hash }));
