@@ -1,14 +1,14 @@
 {
   "name": "@thausdesigner/create-second-brain",
   "version": "1.4.0",
-  "description": "A fresh, bilingual Markdown second brain with AI handoffs, bot-free meeting notes, parallel Git worktree agents and private GitHub backups.",
+  "description": "A fresh, bilingual Markdown second brain with AI handoffs, parallel Git worktree agents, 3 operating modes and private GitHub backups.",
   "type": "module",
   "bin": { "create-second-brain": "bin/create-second-brain.mjs" },
   "engines": { "node": ">=22" },
-  "files": ["bin", "lib", "scripts", "docs", "index.html", "meetings.html", "agents.html", "README.md", "LICENSE"],
+  "files": ["bin", "lib", "scripts", "docs", "index.html", "agents.html", "README.md", "LICENSE"],
   "scripts": {
     "test": "node --test",
-    "check": "node --check bin/create-second-brain.mjs && node --check lib/runtime.mjs && node --check lib/template.mjs && node --check lib/system.mjs && node --check lib/meetings.mjs && node --check lib/agents.mjs",
+    "check": "node --check bin/create-second-brain.mjs && node --check lib/runtime.mjs && node --check lib/template.mjs && node --check lib/system.mjs && node --check lib/agents.mjs",
     "preview": "node scripts/preview.mjs",
     "package": "node scripts/package.mjs"
   },
