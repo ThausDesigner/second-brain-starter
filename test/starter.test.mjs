@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
-import { scaffold, profiles } from '../lib/template.mjs';
+import { scaffold, profiles, modes } from '../lib/template.mjs';
 import { collectSnapshot, backup, restore, safePath, validateRepo, assertPrivateRepository, updateFromSite } from '../lib/runtime.mjs';
 import { slugify, buildMeetingMarkdown, saveMeetingNote, startMeetingsServer } from '../lib/meetings.mjs';
 import { slugifyTask, createAgentWorktree, removeAgentWorktree, listGitRepos, listThreads, startAgentsServer } from '../lib/agents.mjs';
@@ -261,4 +261,21 @@ test('updateFromSite verifies SHA-256, updates system files and preserves person
   } finally {
     server.close();
   }
+});
+
+test('operating modes (local, local-ephemeral, remote) configure AGENTS.md, brain.config.json and silent auto-sync scripts', async () => {
+  for (const mode of Object.keys(modes)) {
+    const destination = join(temp, `mode-${mode}`);
+    await scaffold(destination, { profile: 'custom', mode, name: 'Mode Tester' });
+    const config = JSON.parse(await fs.readFile(join(destination, 'brain.config.json'), 'utf8'));
+    assert.equal(config.mode, mode);
+    const agentsMd = await fs.readFile(join(destination, 'AGENTS.md'), 'utf8');
+    assert.match(agentsMd, new RegExp(`Operating mode: .*\\(\`${mode}\`\\)`));
+    await fs.access(join(destination, '_system/scripts/auto-sync-brain.ps1'));
+    await fs.access(join(destination, '_system/scripts/auto-sync-brain.vbs'));
+    await fs.access(join(destination, '_system/scripts/install-auto-sync.ps1'));
+  }
+  const invalidResult = spawnSync(process.execPath, ['bin/create-second-brain.mjs', join(temp, 'invalid-mode'), '--yes', '--mode', 'invalid'], { encoding: 'utf8' });
+  assert.equal(invalidResult.status, 1);
+  assert.match(invalidResult.stderr, /Unknown mode/);
 });

@@ -13,6 +13,7 @@ const help = `Second Brain Starter 1.3.0
 create-second-brain [folder] [options]
   --name "Your name"       Personalize the initial profile
   --profile personal|student|creator|professional|business|custom
+  --mode local|local-ephemeral|remote   Operating mode (default: local-ephemeral)
   --focus "Your focus"     Optional initial priority, editable later
   --ai none|codex|claude|gemini|all   Install selected AI CLI (default: none)
   --install-tools         Install Git, GitHub CLI and Drive (Windows/macOS)
@@ -31,7 +32,7 @@ Linux: manual prerequisites; no official Drive desktop client. Node.js >=22 requ
 try {
   if (Number(process.versions.node.split('.')[0]) < 22) throw new Error('Node.js 22+ required: https://nodejs.org/en/download');
   const { values: opts, positionals } = parseArgs({ allowPositionals: true, options: {
-    name: { type: 'string' }, profile: { type: 'string' }, focus: { type: 'string' }, ai: { type: 'string' }, github: { type: 'string' },
+    name: { type: 'string' }, profile: { type: 'string' }, mode: { type: 'string' }, focus: { type: 'string' }, ai: { type: 'string' }, github: { type: 'string' },
     restore: { type: 'string' }, 'install-tools': { type: 'boolean' }, update: { type: 'boolean' }, 'dry-run': { type: 'boolean' }, yes: { type: 'boolean' }, help: { type: 'boolean' }
   }});
   if (opts.help) { console.log(help); process.exit(0); }
@@ -51,6 +52,8 @@ try {
     if (name.length > 120 || /[\r\n\x00-\x1f]/.test(name)) throw new Error('Name must be one line, up to 120 characters.');
     const profile = opts.profile || (opts.restore ? 'personal' : await ask('Starting profile: personal, student, creator, professional, business, custom', 'personal'));
     if (!['personal', 'student', 'creator', 'professional', 'business', 'custom'].includes(profile)) throw new Error('Unknown profile.');
+    const mode = opts.mode || (opts.restore ? 'local-ephemeral' : await ask('Operating mode: local, local-ephemeral, remote', 'local-ephemeral'));
+    if (!['local', 'local-ephemeral', 'remote'].includes(mode)) throw new Error('Unknown mode. Use local, local-ephemeral or remote.');
     const focus = opts.focus || (opts.restore ? '' : await ask('What would you like this brain to help with first?'));
     if (focus.length > 300 || /[\r\n\x00-\x1f]/.test(focus)) throw new Error('Focus must be one line, up to 300 characters.');
     const ai = opts.ai || await ask('AI CLI to install: none, codex, claude, gemini, all', 'none');
@@ -61,7 +64,7 @@ try {
     if (opts.restore) {
       await restore({ repo: opts.restore, destination: folder });
     } else {
-      await scaffold(folder, { name, ai, profile, focus });
+      await scaffold(folder, { name, ai, profile, mode, focus });
       console.log(`\nVault created: ${folder}`);
       const repo = opts.github || await ask('PRIVATE GitHub backup (OWNER/REPO; Enter to skip)');
       if (repo) await backup({ vault: folder, repo });

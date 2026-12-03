@@ -20,6 +20,16 @@ A second brain is a durable place to capture ideas, keep goals visible, connect 
 
 This does not train a model, grant an AI unlimited memory or run an assistant in the background. An AI must have authorized file access and read the relevant notes. No web-development frameworks or runtime npm dependencies are needed.
 
+## Operating modes
+
+Choose how you want to run your Second Brain using `--mode`:
+
+| Mode | Flag | How it works |
+|---|---|---|
+| **Local** | `--mode local` | Traditional local vault and project folders with manual backup/push. |
+| **Local Ephemeral (simulating remote)** *(default)* | `--mode local-ephemeral` | Works locally, automatically closes the cycle at the end of every task (push + local cleanup for zero residue), and includes an optional silent 5-minute background pull-only sync on Windows (`_system/scripts/install-auto-sync.ps1`, launched invisibly via `wscript.exe`). |
+| **100% Remote** | `--mode remote` | Cloud/remote workflow directly against GitHub-synced brain and project repositories with zero local storage. |
+
 ## Choose a profile, then make it yours
 
 | Starting profile | Suggested focus |
