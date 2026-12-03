@@ -253,7 +253,7 @@ test('updateFromSite verifies SHA-256, updates system files and preserves person
     assert.equal(await fs.readFile(join(vault, 'index.html'), 'utf8'), '<!-- outdated -->');
 
     const applied = await updateFromSite({ vault, siteUrl: url, dryRun: false });
-    assert.equal(applied.version, '1.3.0');
+    assert.equal(applied.version, '1.4.0');
     assert.match(await fs.readFile(join(vault, '_system/agents/agents.html'), 'utf8'), /Second Brain Agents/);
     assert.match(await fs.readFile(join(vault, '_templates/meeting.md'), 'utf8'), /## Summary/);
     assert.equal(await fs.readFile(join(vault, '_knowledge/about-me.md'), 'utf8'), '# My private bio\nKeep me intact.\n');

@@ -8,7 +8,7 @@ import { scaffold } from '../lib/template.mjs';
 import { installTools, installAI } from '../lib/system.mjs';
 import { backup, restore, doctor, updateFromSite } from '../lib/runtime.mjs';
 
-const help = `Second Brain Starter 1.3.0
+const help = `Second Brain Starter 1.4.0
 
 create-second-brain [folder] [options]
   --name "Your name"       Personalize the initial profile

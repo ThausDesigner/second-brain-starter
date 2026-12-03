@@ -121,10 +121,119 @@ function updateCommands(){
  document.querySelectorAll('[data-os]').forEach(button=>button.setAttribute('aria-pressed',button.dataset.os===platform));
 }
 const observer=new IntersectionObserver(entries=>{for(const entry of entries){if(entry.isIntersecting){document.querySelectorAll('#navigation a').forEach(a=>a.classList.toggle('active',a.hash==='#'+entry.target.id));}}},{rootMargin:'-10% 0px -65% 0px'});
+async function updateVaultInBrowser(toast){
+ const show=(msg,ms=4500)=>{toast.textContent=msg;toast.classList.add('show');setTimeout(()=>toast.classList.remove('show'),ms)};
+ const base=location.protocol==='file:'?'https://second-brain-starter-sigma.vercel.app':location.origin;
+ const pt=language==='pt';
+ try{
+  const dir=await window.showDirectoryPicker({mode:'readwrite'});
+  show(pt?'Analisando pasta e validando SHA-256...':'Scanning folder and verifying SHA-256...',8000);
+  const rel=await(await fetch(base+'/release.json')).json();
+  const buf=await(await fetch(base+'/second-brain-starter.zip')).arrayBuffer();
+  const hashBuf=await crypto.subtle.digest('SHA-256',buf);
+  const hex=[...new Uint8Array(hashBuf)].map(b=>b.toString(16).padStart(2,'0')).join('');
+  if(rel.sha256&&hex!==rel.sha256)throw new Error('SHA-256 mismatch');
+  const bytes=new Uint8Array(buf),view=new DataView(buf),dec=new TextDecoder();
+  let off=0;const toUpdate=[],toAdd=[];
+  const existsRel=async relPath=>{
+   const parts=relPath.split('/');let cur=dir;
+   try{for(let i=0;i<parts.length-1;i++)cur=await cur.getDirectoryHandle(parts[i]);await cur.getFileHandle(parts[parts.length-1]);return true}catch{return false}
+  };
+  const readRel=async relPath=>{
+   const parts=relPath.split('/');let cur=dir;
+   for(let i=0;i<parts.length-1;i++)cur=await cur.getDirectoryHandle(parts[i]);
+   const fh=await cur.getFileHandle(parts[parts.length-1]);return new Uint8Array(await(await fh.getFile()).arrayBuffer());
+  };
+  const writeRel=async(relPath,data)=>{
+   const parts=relPath.split('/');let cur=dir;
+   for(let i=0;i<parts.length-1;i++)cur=await cur.getDirectoryHandle(parts[i],{create:true});
+   const fh=await cur.getFileHandle(parts[parts.length-1],{create:true});const w=await fh.createWritable();await w.write(data);await w.close();
+  };
+  while(off+30<=bytes.length&&view.getUint32(off,true)===0x04034b50){
+   const size=view.getUint32(off+18,true),nLen=view.getUint16(off+26,true),xLen=view.getUint16(off+28,true);
+   const name=dec.decode(bytes.subarray(off+30,off+30+nLen));
+   const start=off+30+nLen+xLen,data=bytes.subarray(start,start+size);
+   off=start+size;
+   if(!name.startsWith('vault/'))continue;
+   const relPath=name.slice(6);
+   if(relPath.startsWith('_system/')||relPath==='index.html'||relPath==='meetings.html'||relPath==='agents.html'){
+    toUpdate.push({relPath,data});
+   }else if(relPath.startsWith('_templates/')&&!(await existsRel(relPath))){
+    toAdd.push({relPath,data});
+   }
+  }
+  let currentCfg=null;
+  try{const cfgH=await dir.getFileHandle('brain.config.json');currentCfg=JSON.parse(await(await cfgH.getFile()).text())}catch{}
+  const currentMode=currentCfg?.mode||'local-ephemeral';
+  const dlg=document.createElement('dialog');
+  dlg.style.cssText='max-width:640px;width:92vw;border:1px solid #d7d2c8;border-radius:16px;padding:24px;background:#fff;color:#1b1a17;box-shadow:0 20px 60px rgba(0,0,0,.22);font-family:inherit';
+  dlg.innerHTML=`
+   <h3 style="margin:0 0 8px;font-size:20px">${pt?`Atualizar Second Brain para v${rel.version}`:`Update Second Brain to v${rel.version}`}</h3>
+   <p style="margin:0 0 14px;font-size:14px;color:#57534e">${pt?'Revise os riscos, escolha o modo e o backup antes de aplicar qualquer alteração.':'Review risks, operating mode and backup options before applying any changes.'}</p>
+   <div style="background:#fef3c7;border:1px solid #f59e0b;border-radius:10px;padding:12px;margin-bottom:14px;font-size:13px">
+    <strong>${pt?'Riscos e impacto:':'Risks & impact:'}</strong>
+    <ul style="margin:6px 0 0;padding-left:18px">
+     <li>${pt?`<strong>${toUpdate.length}</strong> arquivo(s) de sistema (<code>_system/</code>, <code>index.html</code>, <code>meetings.html</code>, <code>agents.html</code>) serão substituídos — customizações manuais nesses arquivos serão sobrescritas.`:`<strong>${toUpdate.length}</strong> system file(s) (<code>_system/</code>, <code>index.html</code>, <code>meetings.html</code>, <code>agents.html</code>) will be replaced — manual edits in those files will be overwritten.`}</li>
+     <li>${pt?`<strong>${toAdd.length}</strong> novo(s) template(s) serão adicionados sem tocar nos existentes.`:`<strong>${toAdd.length}</strong> new template(s) will be added without touching existing ones.`}</li>
+     <li>${pt?'<strong>Preservados 100%:</strong> suas notas pessoais, <code>_knowledge/</code>, <code>_sync/</code>, <code>_projects/</code>, <code>AGENTS.md</code> e identidade do <code>brain.config.json</code>.':'<strong>100% preserved:</strong> personal notes, <code>_knowledge/</code>, <code>_sync/</code>, <code>_projects/</code>, <code>AGENTS.md</code> and <code>brain.config.json</code> identity.'}</li>
+    </ul>
+   </div>
+   <details style="margin-bottom:14px;font-size:12px"><summary style="cursor:pointer;font-weight:600">${pt?'Ver lista completa de arquivos que serão alterados/adicionados':'View full list of files to be modified/added'}</summary>
+    <pre style="max-height:130px;overflow:auto;background:#f7f5f0;padding:10px;border-radius:8px;margin-top:8px">${[...toUpdate.map(f=>'[UPDATE] '+f.relPath),...toAdd.map(f=>'[ADD]    '+f.relPath)].join('\n')}</pre>
+   </details>
+   <div style="margin-bottom:12px;font-size:14px">
+    <label style="display:block;font-weight:600;margin-bottom:4px">${pt?'1. Modo de operação desejado:':'1. Desired operating mode:'}</label>
+    <select id="upd-mode" style="width:100%;padding:8px 10px;border:1px solid #d7d2c8;border-radius:8px;font-size:14px">
+     <option value="local-ephemeral" ${currentMode==='local-ephemeral'?'selected':''}>${pt?'Local Efêmero (simula remoto: push automático + limpeza local + auto-sync 5 min)':'Local Ephemeral (simulates remote: auto push + local cleanup + 5 min auto-sync)'}</option>
+     <option value="local" ${currentMode==='local'?'selected':''}>${pt?'Local tradicional (arquivos locais + backup manual)':'Traditional Local (local files + manual backup)'}</option>
+     <option value="remote" ${currentMode==='remote'?'selected':''}>${pt?'100% Remoto (GitHub/sessões remotas sem armazenamento local)':'100% Remote (GitHub/remote sessions with zero local storage)'}</option>
+    </select>
+   </div>
+   <div style="margin-bottom:16px;font-size:14px">
+    <label style="display:block;font-weight:600;margin-bottom:6px">${pt?'2. Backup antes de aplicar:':'2. Backup before applying:'}</label>
+    <label style="display:flex;gap:8px;align-items:center;margin-bottom:6px;cursor:pointer"><input type="checkbox" id="upd-local-backup" checked><span>${pt?'Criar backup local automático em <code>_backups/pre-update-v'+rel.version+'/</code>':'Create automatic local backup in <code>_backups/pre-update-v'+rel.version+'/</code>'}</span></label>
+    <div style="font-size:12px;color:#57534e">${pt?'Prefere backup via Git? Rode <code>npm run backup</code> (ou <code>git commit</code>) no terminal antes de confirmar.':'Prefer a Git backup? Run <code>npm run backup</code> (or <code>git commit</code>) in your terminal before confirming.'}</div>
+   </div>
+   <div style="display:flex;gap:10px;justify-content:flex-end">
+    <button type="button" id="upd-cancel" style="padding:10px 16px;border-radius:10px;border:1px solid #d7d2c8;background:#fff;cursor:pointer">${pt?'Cancelar (não alterar)':'Cancel (do not change)'}</button>
+    <button type="button" id="upd-confirm" style="padding:10px 18px;border-radius:10px;border:0;background:#1b1a17;color:#fff;font-weight:600;cursor:pointer">${pt?'Confirmar e atualizar':'Confirm & update'}</button>
+   </div>`;
+  document.body.append(dlg);
+  dlg.showModal();
+  const choice=await new Promise(resolve=>{
+   dlg.querySelector('#upd-cancel').onclick=()=>{dlg.close();resolve(null)};
+   dlg.querySelector('#upd-confirm').onclick=()=>{const res={mode:dlg.querySelector('#upd-mode').value,localBackup:dlg.querySelector('#upd-local-backup').checked};dlg.close();resolve(res)};
+   dlg.oncancel=()=>resolve(null);
+  });
+  dlg.remove();
+  if(!choice){show(pt?'Atualização cancelada. Nenhum arquivo foi modificado.':'Update cancelled. No files were modified.',3500);return}
+  let backedUp=0;
+  if(choice.localBackup){
+   const stamp=new Date().toISOString().replace(/[:.]/g,'-').slice(0,19);
+   const bkPrefix=`_backups/pre-update-v${rel.version}-${stamp}/`;
+   for(const f of [...toUpdate.map(x=>x.relPath),'brain.config.json','AGENTS.md']){
+    if(await existsRel(f)){await writeRel(bkPrefix+f,await readRel(f));backedUp++}
+   }
+  }
+  for(const f of toUpdate)await writeRel(f.relPath,f.data);
+  for(const f of toAdd)await writeRel(f.relPath,f.data);
+  if(currentCfg){
+   currentCfg.starterVersion=rel.version||'1.4.0';
+   currentCfg.mode=choice.mode;
+   await writeRel('brain.config.json',new TextEncoder().encode(JSON.stringify(currentCfg,null,2)+'\n'));
+  }
+  show(pt?`Atualizado para v${rel.version} (${choice.mode})! ${toUpdate.length} atualizados, ${toAdd.length} adicionados${choice.localBackup?`, ${backedUp} salvos em _backups/`:''}.`:`Updated to v${rel.version} (${choice.mode})! ${toUpdate.length} updated, ${toAdd.length} added${choice.localBackup?`, ${backedUp} backed up in _backups/`:''}.`,6500);
+ }catch(err){
+  if(err&&err.name==='AbortError')return;
+  const cmd='irm https://second-brain-starter-sigma.vercel.app/update-windows.ps1 | iex';
+  try{await navigator.clipboard.writeText(cmd)}catch{}
+  show(copy[language].updateToast,4500);
+ }
+}
 document.addEventListener('click',async event=>{
  const lang=event.target.closest('[data-set-language]');if(lang){language=lang.dataset.setLanguage;render();return}
  const os=event.target.closest('[data-os]');if(os){platform=os.dataset.os;updateCommands();return}
- const upd=event.target.closest('[data-update-trigger]');if(upd){const cmd='irm https://second-brain-starter-sigma.vercel.app/update-windows.ps1 | iex';try{await navigator.clipboard.writeText(cmd)}catch{}const toast=document.getElementById('toast');toast.textContent=copy[language].updateToast;toast.classList.add('show');setTimeout(()=>toast.classList.remove('show'),4200);return}
+ const upd=event.target.closest('[data-update-trigger]');if(upd){const toast=document.getElementById('toast');if(typeof window.showDirectoryPicker==='function'&&location.protocol!=='file:'){await updateVaultInBrowser(toast);return}const cmd='irm https://second-brain-starter-sigma.vercel.app/update-windows.ps1 | iex';try{await navigator.clipboard.writeText(cmd)}catch{}toast.textContent=copy[language].updateToast;toast.classList.add('show');setTimeout(()=>toast.classList.remove('show'),4200);return}
  const button=event.target.closest('[data-copy]');if(button){let success=false;const value=document.getElementById(button.dataset.copy).textContent;try{await navigator.clipboard.writeText(value);success=true}catch{const text=document.createElement('textarea');text.value=value;text.style.cssText='position:fixed;left:-9999px';document.body.append(text);text.select();try{success=document.execCommand('copy')}catch{}text.remove()}const toast=document.getElementById('toast');toast.textContent=copy[language][success?'copied':'failed'];toast.classList.add('show');setTimeout(()=>toast.classList.remove('show'),2800)}
 });
 document.addEventListener('change',event=>{if(event.target.name==='profile'){profile=event.target.value;updateCommands()}});
