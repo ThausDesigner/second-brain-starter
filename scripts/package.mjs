@@ -9,7 +9,7 @@ const stage = join(root, '.local', `release-${randomUUID()}`);
 const dist = join(root, 'dist');
 await fs.mkdir(stage, { recursive: true });
 await scaffold(join(stage, 'vault'), { profile: 'custom' });
-for (const path of ['bin', 'lib', 'scripts', 'docs', 'test', 'package.json', 'package-lock.json', 'README.md', 'LICENSE', 'index.html', 'agents.html', 'vercel.json', '.github', '.gitignore', '.vercelignore']) {
+for (const path of ['bin', 'lib', 'scripts', 'docs', 'assets', 'test', 'package.json', 'package-lock.json', 'README.md', 'LICENSE', 'index.html', 'agents.html', 'vercel.json', '.github', '.gitignore', '.vercelignore']) {
   try { await fs.cp(join(root, path), join(stage, 'installer', path), { recursive: true, errorOnExist: true, force: false }); }
   catch (error) { if (error.code !== 'ENOENT') throw error; }
 }
@@ -55,6 +55,7 @@ await fs.writeFile(join(dist, 'second-brain-starter.zip'), archive);
 await fs.writeFile(join(dist, 'second-brain-starter.zip.sha256'), `${hash}  second-brain-starter.zip\n`);
 await fs.copyFile(join(root, 'index.html'), join(dist, 'index.html'));
 await fs.copyFile(join(root, 'agents.html'), join(dist, 'agents.html'));
+await fs.cp(join(root, 'assets'), join(dist, 'assets'), { recursive: true, force: true });
 await fs.copyFile(join(root, 'scripts/update-windows.ps1'), join(dist, 'update-windows.ps1'));
 await fs.copyFile(join(root, 'scripts/update-windows.cmd'), join(dist, 'update-windows.cmd'));
 await fs.writeFile(join(dist, 'release.json'), JSON.stringify({ version: '1.4.0', files: entries.length, bytes: archive.length, sha256: hash }, null, 2));
